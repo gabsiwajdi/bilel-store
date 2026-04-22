@@ -1,0 +1,286 @@
+﻿<div class="app-layout">
+
+  <button class="sidebar-backdrop" type="button" *ngIf="toggleNav" (click)="closeNavbar()"
+    aria-label="Fermer le menu"></button>
+
+  <aside class="sidebar" [class.open]="toggleNav">
+
+    <div class="sidebar-top">
+      <div class="brand">
+        <div class="brand-logo">📱</div>
+        <div>
+          <span class="brand-name">Bilel WordStore</span>
+          <span class="brand-tag">Boutique mobile</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Navigation principale">
+
+      <a class="sidebar-link" href="#" (click)="openEmail($event)">
+        <span class="topbar-icon email-icon"></span>
+        Email
+      </a>
+
+      <a class="sidebar-link"
+        href="https://wa.me/21694276592?text=Bonjour"
+        target="_blank"
+        rel="noreferrer"
+        (click)="closeNavbar()">
+        <span class="topbar-icon wa-icon"></span>
+        WhatsApp
+      </a>
+
+      <a class="sidebar-link"
+        href="https://www.instagram.com/bilel_wordstore/"
+        target="_blank"
+        rel="noreferrer"
+        (click)="closeNavbar()">
+        <span class="topbar-icon insta-icon"></span>
+        Instagram
+      </a>
+
+      <a class="sidebar-link"
+        href="https://www.facebook.com/groups/730878903957240/"
+        target="_blank"
+        rel="noreferrer"
+        (click)="closeNavbar()">
+        <span class="topbar-icon fb-icon"></span>
+        Facebook
+      </a>
+
+    </nav>
+
+    <!-- FILTRES (inchangé) -->
+    <div class="sidebar-filters">
+
+      <h3>Filtres</h3>
+
+      <select [value]="filterCategory()" (change)="filterCategory.set($any($event.target).value)">
+        <option value="">Catégorie</option>
+        <option *ngFor="let c of availableCategories()" [value]="c">{{ c }}</option>
+      </select>
+
+      <select [value]="filterSubcategory()" (change)="filterSubcategory.set($any($event.target).value)">
+        <option value="">Sous-catégorie</option>
+        <option *ngFor="let s of availableSubcategories()" [value]="s">{{ s }}</option>
+      </select>
+
+      <select [value]="filterBrand()" (change)="filterBrand.set($any($event.target).value)">
+        <option value="">Marque</option>
+        <option *ngFor="let b of availableBrands()" [value]="b">{{ b }}</option>
+      </select>
+
+      <select [value]="filterEtat()" (change)="filterEtat.set($any($event.target).value)">
+        <option value="">État</option>
+        <option *ngFor="let e of availableStates()" [value]="e">{{ e }}</option>
+      </select>
+
+      <input type="number" placeholder="Prix min"
+        [value]="filterPriceMin()"
+        (input)="filterPriceMin.set($any($event.target).value)" />
+
+      <input type="number" placeholder="Prix max"
+        [value]="filterPriceMax()"
+        (input)="filterPriceMax.set($any($event.target).value)" />
+
+      <div class="filter-summary">
+        {{ filteredProducts().length }} produit(s)
+      </div>
+
+      <button class="reset-btn" (click)="resetFilters()">
+        Réinitialiser
+      </button>
+
+    </div>
+
+  </aside>
+
+  <!-- MAIN -->
+  <main class="page-shell">
+
+    <header class="app-header">
+      <button class="menu-btn" type="button" (click)="toggleNavbar()">☰</button>
+      <div class="app-title">📱 Bilel WordStore</div>
+      <button class="cart-btn" type="button" (click)="openCartModal($event)">
+        🛒 {{ cartCount() }}
+      </button>
+    </header>
+
+    <!-- PRODUCTS -->
+    <section class="products">
+
+      <article class="product-card"
+        *ngFor="let product of filteredProducts(); trackBy: trackByProduct"
+        tabindex="0"
+        role="button"
+        (click)="openProduct(product)"
+        (keydown.enter)="openProduct(product)"
+        (keydown.space)="openProduct(product); $event.preventDefault()">
+
+        <div class="product-card-image-wrapper" *ngIf="product.imageUrl">
+          <img class="product-image"
+            [src]="product.imageUrl"
+            [alt]="product.name"
+            loading="lazy" />
+          
+          <!-- THUMBNAILS (5 images) -->
+          <div class="product-thumbnails" *ngIf="product.images && product.images.length > 1">
+            <img 
+              *ngFor="let img of product.images.slice(0, 5)"
+              [src]="img"
+              [alt]="'Thumbnail'"
+              class="thumbnail"
+              (click)="$event.stopPropagation(); product.imageUrl = img"
+              loading="lazy" />
+          </div>
+        </div>
+
+        <div class="product-card-body">
+
+          <h3>{{ product.name }}</h3>
+          <p class="product-brand">{{ product.brand }}</p>
+
+          <p class="product-description">{{ product.description }}</p>
+
+        </div>
+
+        <div class="product-card-footer">
+          <span class="product-price">{{ product.price }} TND</span>
+
+          <button class="button primary" type="button"
+            (click)="addToCart(product); $event.stopPropagation()">
+            🛒 Ajouter
+          </button>
+
+        </div>
+
+      </article>
+
+    </section>
+
+  </main>
+
+</div>
+
+<!-- MODAL PRODUIT (FIX SANS CASSE DESIGN) -->
+<div class="modal-overlay" *ngIf="selectedProduct" (click)="closeModal($event)">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+
+    <button class="close-btn" type="button" (click)="closeModal($event)">✖</button>
+
+    <!-- IMAGE PRINCIPALE -->
+    <div class="main-image-container">
+      <img 
+        *ngIf="selectedImage"
+        [src]="selectedImage"
+        
+        class="main-image"
+      />
+    </div>
+
+    <!-- 5 IMAGES -->
+    <div class="thumbnails" *ngIf="selectedProduct?.images?.length">
+
+      <img 
+        *ngFor="let img of selectedProduct.images"
+        [src]="img"
+        (click)="changeImage(img)"
+        [class.active]="img === selectedImage"
+      />
+
+    </div>
+
+    <!-- INFOS -->
+    <h2>{{ selectedProduct.name }}</h2>
+
+    <p><strong>Marque:</strong> {{ selectedProduct.brand }}</p>
+    <p><strong>Type:</strong> {{ selectedProduct.type }}</p>
+    <p><strong>Catégorie:</strong> {{ selectedProduct.category }}</p>
+    <p><strong>Description:</strong> {{ selectedProduct.description }}</p>
+
+    <h3 class="price">{{ selectedProduct.price }} TND</h3>
+
+    <button class="button primary" type="button" (click)="addToCart(selectedProduct)">
+      🛒 Ajouter au panier
+    </button>
+
+  </div>
+</div>
+
+<!-- CART MODAL -->
+<div class="cart-modal-overlay" *ngIf="showCartModal()" (click)="closeCartModal()">
+  <div class="cart-modal" (click)="$event.stopPropagation()">
+
+    <div class="cart-modal-header">
+      <h2>🛒 Panier</h2>
+      <button class="close-button" type="button" (click)="closeCartModal()">✖</button>
+    </div>
+
+    <div class="cart-body">
+      <div class="cart-list" *ngIf="cart().length > 0; else emptyCart">
+        <div class="cart-item" *ngFor="let item of cart()">
+          <div>
+            <p><strong>{{ item.name }}</strong> - {{ item.price }} TND</p>
+          </div>
+          <div class="cart-controls">
+            <button class="small" type="button" (click)="changeQuantity(item.id, -1)">−</button>
+            <span>{{ item.quantity }}</span>
+            <button class="small" type="button" (click)="changeQuantity(item.id, 1)">+</button>
+            <button class="clear-cart-btn" type="button" (click)="removeFromCart(item.id)">✖</button>
+          </div>
+        </div>
+      </div>
+
+      <ng-template #emptyCart>
+        <p class="empty-message">Panier vide</p>
+      </ng-template>
+
+      <div class="cart-total" *ngIf="cart().length > 0">
+        <span>Total :</span>
+        <span>{{ cartTotal() }} TND</span>
+      </div>
+
+      <div class="order-contact" *ngIf="cart().length > 0">
+        <h3>Informations de contact</h3>
+
+        <div class="order-contact-field">
+          <label>Téléphone</label>
+          <input 
+            type="tel" 
+            placeholder="Téléphone valide"
+            [value]="customerPhone()"
+            (input)="customerPhone.set($any($event.target).value)" />
+        </div>
+
+        <div class="order-contact-field">
+          <label>Email</label>
+          <input 
+            type="email" 
+            placeholder="Email valide"
+            [value]="customerEmail()"
+            (input)="customerEmail.set($any($event.target).value)" />
+        </div>
+
+        <p class="order-contact-hint" *ngIf="cart().length > 0 && !isOrderContactValid()">
+          ⚠️ Veuillez saisir un téléphone valide ou un email valide
+        </p>
+      </div>
+    </div>
+
+    <div class="order-actions" *ngIf="cart().length > 0">
+      <button class="button primary" type="button"
+        [disabled]="!isOrderContactValid()"
+        (click)="sendOrderEmail()">
+        📧 Envoyer la commande
+      </button>
+      <button class="button secondary" type="button" (click)="clearCart()">
+        🗑️ Vider panier
+      </button>
+      <button class="button secondary" type="button" (click)="closeCartModal()">
+        ❌ Fermer
+      </button>
+    </div>
+
+  </div>
+</div>

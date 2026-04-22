@@ -1,0 +1,510 @@
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import * as XLSX from 'xlsx';
+import emailjs from '@emailjs/browser';
+import Swal from 'sweetalert2';
+
+interface Product {
+  id: number;
+  name: string;
+  type: string;
+  category: string;
+  subcategory: string;
+  brand: string;
+  etat: string;
+  description: string;
+  price: number;
+  imageUrl: string;
+  images?: string[];
+}
+
+interface CartItem extends Product {
+  quantity: number;
+}
+
+const defaultProducts: Product[] = [];
+const EMAILJS_PUBLIC_KEY = 'RTBWoD9sbwPCD5uky';
+const EMAILJS_SERVICE_ID = 'service_nwmuuxg';
+const EMAILJS_TEMPLATE_ID = 'template_fha1hmp';
+const SHOP_EMAIL = 'wajdigabsi003@gmail.com';
+const PRODUCTS_SHEET_URL =
+  'https://docs.google.com/spreadsheets/d/1dXgA_XnsOsSxMbgiE7YaptZILFLBTarYfEX3LUnJ5hY/edit?usp=drive_link';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './app.html',
+  styleUrls: ['./app.css']
+})
+export class App implements OnInit {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly isBrowser = isPlatformBrowser(this.platformId);
+
+  protected readonly products = signal<Product[]>(defaultProducts);
+  protected readonly cart = signal<CartItem[]>([]);
+  protected readonly showCartModal = signal(false);
+  protected readonly customerPhone = signal('');
+  protected readonly customerEmail = signal('');
+  protected readonly filterId = signal('');
+  protected readonly filterName = signal('');
+  protected readonly filterType = signal('');
+  protected readonly filterCategory = signal('');
+  protected readonly filterSubcategory = signal('');
+  protected readonly filterBrand = signal('');
+  protected readonly filterEtat = signal('');
+  protected readonly filterDescription = signal('');
+  protected readonly filterPriceMin = signal('');
+  protected readonly filterPriceMax = signal('');
+
+  protected readonly availableCategories = computed(() => this.uniqueValues('category'));
+  protected readonly availableSubcategories = computed(() => this.uniqueValues('subcategory'));
+  protected readonly availableBrands = computed(() => this.uniqueValues('brand'));
+  protected readonly availableStates = computed(() => this.uniqueValues('etat'));
+  protected readonly totalProducts = computed(() => this.products().length);
+  protected readonly priceMin = computed(() => {
+    const values = this.products().map((product) => product.price);
+    return values.length ? Math.min(...values) : 0;
+  });
+  protected readonly priceMax = computed(() => {
+    const values = this.products().map((product) => product.price);
+    return values.length ? Math.max(...values) : 0;
+  });
+
+  protected readonly filteredProducts = computed(() => {
+    const normalize = (value: string) => value.toLowerCase();
+    const compareContains = (field: string, filter: string) =>
+      !filter || normalize(field).includes(normalize(filter));
+    const compareExact = (field: string, filter: string) =>
+      !filter || normalize(field) === normalize(filter);
+
+    return this.products().filter((product) => {
+      const minPrice = Number(this.filterPriceMin());
+      const maxPrice = Number(this.filterPriceMax());
+
+      return (
+        compareContains(product.name, this.filterName()) &&
+        compareContains(product.type, this.filterType()) &&
+        compareExact(product.category, this.filterCategory()) &&
+        compareExact(product.subcategory, this.filterSubcategory()) &&
+        compareExact(product.brand, this.filterBrand()) &&
+        compareExact(product.etat, this.filterEtat()) &&
+        compareContains(product.description, this.filterDescription()) &&
+        (!this.filterPriceMin() || product.price >= minPrice) &&
+        (!this.filterPriceMax() || product.price <= maxPrice)
+      );
+    });
+  });
+
+  protected readonly cartCount = computed(() =>
+    this.cart().reduce((total, item) => total + item.quantity, 0)
+  );
+
+  protected readonly cartTotal = computed(() =>
+    this.cart().reduce((total, item) => total + item.price * item.quantity, 0)
+  );
+
+  protected readonly isOrderContactValid = computed(() =>
+    this.isPhoneValid(this.customerPhone()) || this.isEmailValid(this.customerEmail())
+  );
+
+  protected readonly instagramLink = signal('https://instagram.com/votre_boutique');
+  protected toggleNav = false;
+  selectedProduct: Product | null = null;
+  selectedImage: string | null = null;
+
+  openEmail(event: Event) {
+    event.preventDefault();
+
+    if (!this.isBrowser) {
+      return;
+    }
+
+    window.open(`mailto:${SHOP_EMAIL}`, '_self');
+    this.closeNavbar();
+  }
+
+  openProduct(product: Product) {
+    this.selectedProduct = product;
+    this.syncBodyModalState();
+
+    const validImages = (product.images || []).filter((img) => img && img.trim() !== '');
+    this.selectedImage = validImages.length > 0 ? validImages[0] : null;
+  }
+
+  changeImage(img: string) {
+    if (!img || img.trim() === '') {
+      return;
+    }
+
+    this.selectedImage = img;
+  }
+
+  closeModal(event?: Event) {
+    event?.preventDefault();
+    event?.stopPropagation();
+    this.selectedProduct = null;
+    this.selectedImage = null;
+    this.syncBodyModalState();
+  }
+
+  clearCart() {
+    this.cart.set([]);
+  }
+
+  protected toggleNavbar() {
+    this.toggleNav = !this.toggleNav;
+  }
+
+  protected closeNavbar() {
+    this.toggleNav = false;
+  }
+
+  protected resetFilters() {
+    this.filterCategory.set('');
+    this.filterSubcategory.set('');
+    this.filterBrand.set('');
+    this.filterEtat.set('');
+    this.filterPriceMin.set('');
+    this.filterPriceMax.set('');
+  }
+
+  protected addToCart(product: Product) {
+    const existing = this.cart().find((item) => item.id === product.id);
+    if (existing) {
+      existing.quantity += 1;
+      this.cart.update((items) => [...items]);
+      this.openCartModal();
+      return;
+    }
+
+    this.cart.update((items) => [...items, { ...product, quantity: 1 }]);
+    this.openCartModal();
+  }
+
+  protected removeFromCart(itemId: number) {
+    this.cart.update((items) => items.filter((item) => item.id !== itemId));
+  }
+
+  protected changeQuantity(itemId: number, delta: number) {
+    this.cart.update((items) =>
+      items
+        .map((item) =>
+          item.id === itemId
+            ? { ...item, quantity: Math.max(1, item.quantity + delta) }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  }
+
+  protected openCartModal(event?: Event) {
+    event?.preventDefault();
+    event?.stopPropagation();
+    this.closeNavbar();
+    this.showCartModal.set(true);
+    this.syncBodyModalState();
+  }
+
+  protected closeCartModal() {
+    this.showCartModal.set(false);
+    this.syncBodyModalState();
+  }
+
+  protected buildOrderText() {
+    if (!this.cart().length) {
+      return 'Je souhaite passer une commande pour des produits. Merci de me contacter.';
+    }
+
+    const lines = this.cart().map(
+      (item) =>
+        `${item.quantity}x ${item.name || item.brand} (${item.type || item.subcategory}) - ${item.price} TND`
+    );
+
+    return `Bonjour,%0AJ'aimerais commander :%0A${lines.join('%0A')}%0A%0ATelephone : ${this.customerPhone().trim()}%0AEmail : ${this.customerEmail().trim()}%0A%0ATotal : ${this.cartTotal()} TND`;
+  }
+
+  public async ngOnInit() {
+    if (this.isBrowser) {
+      emailjs.init(EMAILJS_PUBLIC_KEY);
+    }
+
+    await this.loadProductsFromSheet();
+  }
+
+  protected async loadProductsFromSheet() {
+    try {
+      const response = await fetch(this.buildGoogleSheetCsvUrl(PRODUCTS_SHEET_URL));
+      if (!response.ok) {
+        throw new Error(`Impossible de charger le CSV Google Sheet: ${response.status} ${response.statusText}`);
+      }
+
+      const csvText = await response.text();
+      const workbook = XLSX.read(csvText, { type: 'string' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows: Array<Record<string, unknown>> = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+      const loadedProducts = rows.map((row, index) => {
+        const idValue = row['id'] ?? row['ID'] ?? row['Id'];
+        const id = Number(idValue) || index + 1000;
+
+        const name = String(row['nom'] ?? row['Nom'] ?? row['name'] ?? row['Name'] ?? 'Produit');
+        const type = String(row['type'] ?? row['Type'] ?? 'Telephone');
+        const category = String(row['categorie'] ?? row['Categorie'] ?? row['Catégorie'] ?? 'Produit');
+        const subcategory = String(
+          row['sous-categorie'] ?? row['sous categorie'] ?? row['sous'] ?? row['Sous'] ?? 'Mobile'
+        );
+        const brand = String(row['marque'] ?? row['Marque'] ?? row['brand'] ?? 'Marque');
+        const description = String(
+          row['descrption'] ?? row['description'] ?? row['Description'] ?? 'Description non fournie'
+        );
+
+        const priceValue =
+          row['prix vente'] ??
+          row['prix_vente'] ??
+          row['Prix vente'] ??
+          row['Prix de vente'] ??
+          row['price'] ??
+          row['Prix'] ??
+          row['prix'] ??
+          0;
+
+        const price = Number(priceValue) || 0;
+
+        const etat = String(
+          row['etat'] ??
+            row['Etat'] ??
+            row['État'] ??
+            row['Etat produit'] ??
+            row['condition'] ??
+            row['Condition'] ??
+            'Neuf'
+        );
+
+        const img0 = String(row['image'] ?? '');
+        const img1 = String(row['image1'] ?? '');
+        const img2 = String(row['image2'] ?? '');
+        const img3 = String(row['image3'] ?? '');
+        const img4 = String(row['image4'] ?? '');
+
+        const images = [...new Set([img0, img1, img2, img3, img4].filter((img) => img && img.trim() !== ''))].slice(0, 5);
+
+        return {
+          id,
+          name,
+          type,
+          category,
+          subcategory,
+          brand,
+          etat: etat || 'Neuf',
+          description,
+          price,
+          imageUrl: images[0] || '',
+          images
+        } as Product;
+      });
+
+      if (loadedProducts.length) {
+        this.products.set(loadedProducts);
+      } else {
+        console.error('Aucune ligne produit trouvee dans Google Sheet.');
+      }
+    } catch (error) {
+      console.error('Erreur lors du chargement des produits depuis Google Sheet:', error);
+    }
+  }
+
+  private buildGoogleSheetCsvUrl(url: string) {
+    try {
+      const parsedUrl = new URL(url);
+      const match = parsedUrl.pathname.match(/\/spreadsheets\/d\/([^/]+)/);
+      const spreadsheetId = match?.[1];
+
+      if (!spreadsheetId) {
+        return url;
+      }
+
+      const gid = parsedUrl.searchParams.get('gid') || '0';
+      return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`;
+    } catch {
+      return url;
+    }
+  }
+
+  protected uniqueValues(field: keyof Product) {
+    return Array.from(
+      new Set(this.products().map((product) => String(product[field] || '').trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  }
+
+  protected countByField(field: keyof Product, value: string) {
+    return this.products().filter((product) => String(product[field] || '').trim() === value).length;
+  }
+
+  protected formatFilterOption(field: keyof Product, value: string) {
+    return `${value} (${this.countByField(field, value)})`;
+  }
+
+  protected trackByProduct(index: number, product: Product) {
+    return product.id;
+  }
+
+  protected trackByText(index: number, item: string) {
+    return item;
+  }
+
+  protected updateCustomerPhone(value: string) {
+    this.customerPhone.set(value);
+  }
+
+  protected updateCustomerEmail(value: string) {
+    this.customerEmail.set(value);
+  }
+
+  protected submitWhatsappOrder() {
+    if (!this.canSubmitOrder() || !this.isBrowser) {
+      return;
+    }
+
+    window.open(this.whatsappLink(), '_blank', 'noopener,noreferrer');
+  }
+
+  protected submitEmailOrder() {
+    if (!this.canSubmitOrder() || !this.isBrowser) {
+      return;
+    }
+
+    window.location.href = this.emailLink();
+  }
+
+  protected canSubmitOrder() {
+    if (!this.cart().length) {
+      return false;
+    }
+
+    if (this.isOrderContactValid()) {
+      return true;
+    }
+
+    if (this.isBrowser) {
+      void Swal.fire({
+        icon: 'warning',
+        title: 'Informations manquantes',
+        text: 'Merci de saisir un numero de telephone valide ou une adresse email valide pour confirmer la commande.'
+      });
+    }
+
+    return false;
+  }
+
+  private isPhoneValid(value: string) {
+    return value.trim().replace(/\s+/g, '').length >= 8;
+  }
+
+  private isEmailValid(value: string) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  }
+
+  private syncBodyModalState() {
+    if (!this.isBrowser) {
+      return;
+    }
+
+    const hasOpenModal = Boolean(this.selectedProduct) || this.showCartModal();
+    document.body.classList.toggle('modal-open', hasOpenModal);
+  }
+
+  generateOrderMessage(): string {
+    let msg = 'Nouvelle commande - Bilel WordStore\n\nProduits :\n';
+
+    this.cart().forEach((item) => {
+      msg += `- ${item.brand} ${item.subcategory} x${item.quantity}\n`;
+    });
+
+    msg += `\nTelephone : ${this.customerPhone().trim() || 'Non fourni'}\nEmail : ${this.customerEmail().trim() || 'Non fourni'}\n`;
+    msg += `\nTotal : ${this.cartTotal()} TND\n\nMerci de confirmer la commande`;
+
+    return encodeURIComponent(msg);
+  }
+
+  whatsappLink(): string {
+    const phone = '21652819726';
+    return `https://wa.me/${phone}?text=${this.generateOrderMessage()}`;
+  }
+
+  facebookLink(): string {
+    const msg = this.generateOrderMessage();
+    return `https://m.me/votre_page?ref=${msg}`;
+  }
+
+  emailLink(): string {
+    const items = this.cart();
+    const body = items.map((item) => `- ${item.brand} ${item.subcategory} x${item.quantity}`).join('\n');
+    const total = this.cartTotal();
+    const subject = 'Commande Bilel WordStore';
+    const message = `Bonjour,\n\nJe souhaite commander :\n\n${body}\n\nTelephone : ${this.customerPhone().trim() || 'Non fourni'}\nEmail : ${this.customerEmail().trim() || 'Non fourni'}\n\nTotal: ${total} TND\n\nMerci.`;
+
+    return `mailto:${SHOP_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+  }
+
+  protected async sendOrderEmail() {
+    if (!this.isBrowser) {
+      return;
+    }
+
+    if (!this.canSubmitOrder()) {
+      return;
+    }
+
+    const items = this.cart();
+    const orderDetails = items
+      .map((item) => `${item.quantity}x ${item.name} (${item.brand}) - ${item.price} TND`)
+      .join('\n');
+
+    const hasValidPhone = this.isPhoneValid(this.customerPhone());
+    const hasValidEmail = this.isEmailValid(this.customerEmail());
+    const customerPhone = hasValidPhone ? this.customerPhone().trim() : 'Non fourni';
+    const customerEmail = hasValidEmail ? this.customerEmail().trim() : 'Non fourni';
+    const orderMessage = `Nouvelle commande depuis le site\n\nProduits:\n${orderDetails || 'Panier vide'}\n\nTelephone: ${customerPhone}\nEmail: ${customerEmail}\nTotal: ${this.cartTotal()} TND`;
+
+    const templateParams = {
+      to_email: SHOP_EMAIL,
+      customer_email: customerEmail,
+      customer_phone: customerPhone,
+      order_details: orderDetails,
+      order_total: this.cartTotal(),
+      customer_name: 'Client',
+      from_email: customerEmail,
+      reply_to: customerEmail,
+      phone: customerPhone,
+      subject: 'Nouvelle commande Bilel WordStore',
+      message: orderMessage,
+      from_name: 'Client',
+      name: 'Client',
+      email: customerEmail,
+      title: 'Nouvelle commande Bilel WordStore',
+      panier: orderDetails,
+      total: `${this.cartTotal()} TND`
+    };
+
+    try {
+      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams);
+      void Swal.fire({
+        icon: 'success',
+        title: 'Commande envoyee',
+        text: 'Votre commande a ete envoyee avec succes.'
+      });
+      this.clearCart();
+      this.customerPhone.set('');
+      this.customerEmail.set('');
+      this.closeCartModal();
+    } catch (error) {
+      console.error('Erreur lors de l envoi de l email:', error);
+      void Swal.fire({
+        icon: 'error',
+        title: 'Echec de l envoi',
+        text: 'Erreur lors de l envoi. Verifiez votre template EmailJS puis reessayez.'
+      });
+    }
+  }
+}
