@@ -58,9 +58,43 @@ export class App implements OnInit {
   protected readonly filterPriceMax = signal('');
 
   protected readonly availableCategories = computed(() => this.uniqueValues('category'));
-  protected readonly availableSubcategories = computed(() => this.uniqueValues('subcategory'));
-  protected readonly availableBrands = computed(() => this.uniqueValues('brand'));
-  protected readonly availableStates = computed(() => this.uniqueValues('etat'));
+  protected readonly availableSubcategories = computed(() => {
+    const selectedCategory = this.filterCategory();
+    if (!selectedCategory) return this.uniqueValues('subcategory');
+    return this.uniqueValuesFiltered('subcategory', 'category', selectedCategory);
+  });
+  protected readonly availableBrands = computed(() => {
+    const selectedCategory = this.filterCategory();
+    const selectedSubcategory = this.filterSubcategory();
+    let filteredProducts = this.products();
+    if (selectedCategory) {
+      filteredProducts = filteredProducts.filter(p => p.category === selectedCategory);
+    }
+    if (selectedSubcategory) {
+      filteredProducts = filteredProducts.filter(p => p.subcategory === selectedSubcategory);
+    }
+    return Array.from(
+      new Set(filteredProducts.map((product) => String(product.brand || '').trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  });
+  protected readonly availableStates = computed(() => {
+    const selectedCategory = this.filterCategory();
+    const selectedSubcategory = this.filterSubcategory();
+    const selectedBrand = this.filterBrand();
+    let filteredProducts = this.products();
+    if (selectedCategory) {
+      filteredProducts = filteredProducts.filter(p => p.category === selectedCategory);
+    }
+    if (selectedSubcategory) {
+      filteredProducts = filteredProducts.filter(p => p.subcategory === selectedSubcategory);
+    }
+    if (selectedBrand) {
+      filteredProducts = filteredProducts.filter(p => p.brand === selectedBrand);
+    }
+    return Array.from(
+      new Set(filteredProducts.map((product) => String(product.etat || '').trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  });
   protected readonly totalProducts = computed(() => this.products().length);
   protected readonly priceMin = computed(() => {
     const values = this.products().map((product) => product.price);
@@ -167,6 +201,31 @@ export class App implements OnInit {
     this.filterEtat.set('');
     this.filterPriceMin.set('');
     this.filterPriceMax.set('');
+  }
+
+  protected onCategoryChange(value: string) {
+    this.filterCategory.set(value);
+    // Reset dependent filters
+    this.filterSubcategory.set('');
+    this.filterBrand.set('');
+    this.filterEtat.set('');
+  }
+
+  protected onSubcategoryChange(value: string) {
+    this.filterSubcategory.set(value);
+    // Reset dependent filters
+    this.filterBrand.set('');
+    this.filterEtat.set('');
+  }
+
+  protected onBrandChange(value: string) {
+    this.filterBrand.set(value);
+    // Reset dependent filters
+    this.filterEtat.set('');
+  }
+
+  protected onEtatChange(value: string) {
+    this.filterEtat.set(value);
   }
 
   protected addToCart(product: Product) {
@@ -334,6 +393,17 @@ export class App implements OnInit {
   protected uniqueValues(field: keyof Product) {
     return Array.from(
       new Set(this.products().map((product) => String(product[field] || '').trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  }
+
+  protected uniqueValuesFiltered(field: keyof Product, filterField: keyof Product, filterValue: string) {
+    return Array.from(
+      new Set(
+        this.products()
+          .filter((product) => String(product[filterField] || '').trim() === filterValue)
+          .map((product) => String(product[field] || '').trim())
+          .filter(Boolean)
+      )
     ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
   }
 

@@ -56,17 +56,17 @@
 
       <h3>Filtres</h3>
 
-      <select [value]="filterCategory()" (change)="filterCategory.set($any($event.target).value)">
+      <select [value]="filterCategory()" (change)="onCategoryChange($any($event.target).value)">
         <option value="">Catégorie</option>
         <option *ngFor="let c of availableCategories()" [value]="c">{{ c }}</option>
       </select>
 
-      <select [value]="filterSubcategory()" (change)="filterSubcategory.set($any($event.target).value)">
+      <select [value]="filterSubcategory()" (change)="onSubcategoryChange($any($event.target).value)">
         <option value="">Sous-catégorie</option>
         <option *ngFor="let s of availableSubcategories()" [value]="s">{{ s }}</option>
       </select>
 
-      <select [value]="filterBrand()" (change)="filterBrand.set($any($event.target).value)">
+      <select [value]="filterBrand()" (change)="onBrandChange($any($event.target).value)">
         <option value="">Marque</option>
         <option *ngFor="let b of availableBrands()" [value]="b">{{ b }}</option>
       </select>
