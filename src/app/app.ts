@@ -683,31 +683,45 @@ export class App implements OnInit, OnDestroy {
       return '';
     }
 
-    try {
-      const parsed = new URL(value);
-      const hostname = parsed.hostname.toLowerCase();
+    // If it's already a full URL (http/https), check for Drive conversion
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      try {
+        const parsed = new URL(value);
+        const hostname = parsed.hostname.toLowerCase();
 
-      if (hostname.endsWith('drive.google.com')) {
-        if (parsed.pathname.startsWith('/file/d/')) {
-          const match = parsed.pathname.match(/\/file\/d\/([^/]+)/);
-          if (match?.[1]) {
-            const converted = `https://drive.google.com/uc?export=view&id=${match[1]}`;
-            console.log('Converted Drive URL:', value, '->', converted);
-            return converted;
+        if (hostname.endsWith('drive.google.com')) {
+          if (parsed.pathname.startsWith('/file/d/')) {
+            const match = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+            if (match?.[1]) {
+              const converted = `https://drive.google.com/uc?export=view&id=${match[1]}`;
+              console.log('Converted Drive URL:', value, '->', converted);
+              return converted;
+            }
+          }
+
+          if (parsed.pathname === '/open' || parsed.pathname === '/uc') {
+            const id = parsed.searchParams.get('id');
+            if (id) {
+              const converted = `https://drive.google.com/uc?export=view&id=${id}`;
+              console.log('Converted Drive URL:', value, '->', converted);
+              return converted;
+            }
           }
         }
-
-        if (parsed.pathname === '/open' || parsed.pathname === '/uc') {
-          const id = parsed.searchParams.get('id');
-          if (id) {
-            const converted = `https://drive.google.com/uc?export=view&id=${id}`;
-            console.log('Converted Drive URL:', value, '->', converted);
-            return converted;
-          }
-        }
+      } catch {
+        // Keep the original value if URL parsing fails.
       }
-    } catch {
-      // Keep the original value if URL parsing fails.
+
+      return value;
+    }
+
+    // If it's a relative path or just filename, assume it's in assets
+    if (!value.startsWith('/')) {
+      // Encode spaces and special characters in filename
+      const encodedValue = encodeURIComponent(value).replace(/%20/g, '%20');
+      const result = `/assets/${encodedValue}`;
+    //  console.log('Local image URL:', value, '->', result);
+      return result;
     }
 
     return value;

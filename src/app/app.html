@@ -60,14 +60,42 @@
 
     <section class="sidebar-categories">
       <div class="sidebar-section-heading">
-        <h3>Categories</h3>
-        <span>{{ availableCategories().length }}</span>
+        <h3>Smartphone</h3>
+        <span>{{ (categoryCards() | slice:0:3).length }}</span>
       </div>
 
       <button
         class="category-sidecard"
         type="button"
         *ngFor="let category of categoryCards(); trackBy: trackByCategoryCard"
+        [class.active]="filterCategory() === category.name"
+        (click)="selectCategory(category.name); closeNavbar()"
+      >
+        <div class="category-sidecard-image" *ngIf="category.preview; else noPreview">
+          <img [src]="category.preview" [alt]="category.name" loading="lazy" crossorigin="anonymous" />
+        </div>
+
+        <ng-template #noPreview>
+          <div class="category-sidecard-image placeholder">{{ category.name.charAt(0) }}</div>
+        </ng-template>
+
+        <div class="category-sidecard-body">
+          <strong>{{ category.name }}</strong>
+          <span>{{ category.count }} articles</span>
+        </div>
+      </button>
+    </section>
+
+    <section class="sidebar-categories">
+      <div class="sidebar-section-heading">
+        <h3>Accessoire</h3>
+        <span>{{ (categoryCards() | slice:3).length }}</span>
+      </div>
+
+      <button
+        class="category-sidecard"
+        type="button"
+        *ngFor="let category of categoryCards() | slice:3; trackBy: trackByCategoryCard"
         [class.active]="filterCategory() === category.name"
         (click)="selectCategory(category.name); closeNavbar()"
       >
