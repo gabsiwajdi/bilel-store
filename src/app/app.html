@@ -4,7 +4,7 @@
     type="button"
     *ngIf="toggleNav"
     (click)="closeNavbar()"
-    aria-label="Fermer le menu"
+    aria-label="Fermer le panneau"
   ></button>
 
   <aside class="sidebar" [class.open]="toggleNav">
@@ -16,109 +16,21 @@
           <span class="brand-tag">Catalogue mobile nouvelle generation</span>
         </div>
       </div>
-
-      <!-- <div class="sidebar-stat">
-        <strong>{{ totalProducts() }}</strong>
-        <span>produits disponibles</span>
-      </div> -->
     </div>
 
-    <nav class="sidebar-nav" aria-label="Navigation principale">
-      <a
-        class="sidebar-link"
-        href="https://wa.me/21694276592?text=Bonjour"
-        target="_blank"
-        rel="noreferrer"
-        (click)="closeNavbar()"
-      >
-        <span class="topbar-icon wa-icon"></span>
-        WhatsApp
-      </a>
-
-      <a
-        class="sidebar-link"
-        href="https://www.instagram.com/bilel_wordstore/"
-        target="_blank"
-        rel="noreferrer"
-        (click)="closeNavbar()"
-      >
-        <span class="topbar-icon insta-icon"></span>
-        Instagram
-      </a>
-
-      <a
-        class="sidebar-link"
-        href="https://www.facebook.com/groups/730878903957240/"
-        target="_blank"
-        rel="noreferrer"
-        (click)="closeNavbar()"
-      >
-        <span class="topbar-icon fb-icon"></span>
-        Facebook
-      </a>
-    </nav>
-
-    <section class="sidebar-categories">
+   
+    <section class="sidebar-filters">
       <div class="sidebar-section-heading">
-        <h3>Smartphone</h3>
-        <span>{{ (categoryCards() | slice:0:3).length }}</span>
-      </div>
-
-      <button
-        class="category-sidecard"
-        type="button"
-        *ngFor="let category of categoryCards(); trackBy: trackByCategoryCard"
-        [class.active]="filterCategory() === category.name"
-        (click)="selectCategory(category.name); closeNavbar()"
-      >
-        <div class="category-sidecard-image" *ngIf="category.preview; else noPreview">
-          <img [src]="category.preview" [alt]="category.name" loading="lazy" crossorigin="anonymous" />
-        </div>
-
-        <ng-template #noPreview>
-          <div class="category-sidecard-image placeholder">{{ category.name.charAt(0) }}</div>
-        </ng-template>
-
-        <div class="category-sidecard-body">
-          <strong>{{ category.name }}</strong>
-          <span>{{ category.count }} articles</span>
-        </div>
-      </button>
-    </section>
-
-    <section class="sidebar-categories">
-      <div class="sidebar-section-heading">
-        <h3>Accessoire</h3>
-        <span>{{ (categoryCards() | slice:3).length }}</span>
-      </div>
-
-      <button
-        class="category-sidecard"
-        type="button"
-        *ngFor="let category of categoryCards() | slice:3; trackBy: trackByCategoryCard"
-        [class.active]="filterCategory() === category.name"
-        (click)="selectCategory(category.name); closeNavbar()"
-      >
-        <div class="category-sidecard-image" *ngIf="category.preview; else noPreview">
-          <img [src]="category.preview" [alt]="category.name" loading="lazy" crossorigin="anonymous" />
-        </div>
-
-        <ng-template #noPreview>
-          <div class="category-sidecard-image placeholder">{{ category.name.charAt(0) }}</div>
-        </ng-template>
-
-        <div class="category-sidecard-body">
-          <strong>{{ category.name }}</strong>
-          <span>{{ category.count }} articles</span>
-        </div>
-      </button>
-    </section>
-
-    <div class="sidebar-filters">
-      <div class="sidebar-section-heading">
-        <h3>Filtres</h3>
+        <h3>Recherche avancee</h3>
         <span>{{ filteredProducts().length }}</span>
       </div>
+
+      <input
+        type="text"
+        placeholder="Rechercher un produit"
+        [value]="filterName()"
+        (input)="filterName.set($any($event.target).value)"
+      />
 
       <select [value]="filterCategory()" (change)="onCategoryChange($any($event.target).value)">
         <option value="">Categorie</option>
@@ -159,24 +71,123 @@
       <div class="filter-summary">{{ filteredProducts().length }} produit(s)</div>
 
       <button class="reset-btn" type="button" (click)="resetFilters()">Reinitialiser</button>
-    </div>
+    </section>
   </aside>
 
   <main class="page-shell">
-    <header class="app-header">
-      <button class="menu-btn" type="button" (click)="toggleNavbar()">Menu</button>
+    <header class="header-shell">
+      <div class="header-topbar">
+        <a class="header-brand" href="#" (click)="$event.preventDefault()">
+          <span class="header-brand-badge">
+            <span class="brand-full">Bilel WordStore</span>
+            <span class="brand-mobile">B W S</span>
+          </span>
+        </a>
 
-      <div class="app-title-group">
-        <span class="eyebrow">Mobile Store</span>
-        <div class="app-title">Bilel WordStore</div>
+        <label class="search-bar" aria-label="Recherche produit">
+          <input
+            type="text"
+            placeholder="Rechercher..."
+            [value]="filterName()"
+            (input)="filterName.set($any($event.target).value)"
+          />
+        </label>
+
+        <div class="header-contact-inline" aria-label="Coordonnees">
+          <a class="header-contact-item" href="tel:+21694276592" aria-label="Telephone 94 276 592">
+            <span class="header-contact-icon phone-icon" aria-hidden="true"></span>
+            <span>94 276 592</span>
+          </a>
+
+          <span class="header-contact-item header-contact-text" aria-label="Adresse Gabes Tunisie">
+            <span class="header-contact-icon location-icon" aria-hidden="true"></span>
+            <span>Gabes, Tunisie</span>
+          </span>
+        </div>
+
+        <div class="header-actions">
+          <a
+            class="header-icon-link"
+            href="https://wa.me/21694276592?text=Bonjour"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="WhatsApp"
+          >
+            <span class="topbar-icon wa-icon"></span>
+          </a>
+
+          <a
+            class="header-icon-link"
+            href="https://www.instagram.com/bilel_wordstore/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Instagram"
+          >
+            <span class="topbar-icon insta-icon"></span>
+          </a>
+
+          <a
+            class="header-icon-link"
+            href="https://www.facebook.com/groups/730878903957240/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Facebook"
+          >
+            <span class="topbar-icon fb-icon"></span>
+          </a>
+
+          <button class="cart-btn" type="button" (click)="openCartModal($event)">
+            Panier {{ cartCount() }}
+          </button>
+        </div>
       </div>
 
-      <button class="cart-btn" type="button" (click)="openCartModal($event)">Panier {{ cartCount() }}</button>
+      <div class="header-nav-row">
+        <button class="menu-btn mega-btn" type="button" (click)="toggleNavbar()">
+          Recherche avancee
+        </button>
+
+        <div class="header-categories" *ngIf="categoryCards().length">
+          <button
+            class="nav-category-link"
+            type="button"
+            *ngFor="let category of categoryCards() | slice:0:5; trackBy: trackByCategoryCard"
+            [class.active]="filterCategory() === category.name"
+            (click)="selectCategory(category.name)"
+          >
+            {{ category.name }}
+          </button>
+        </div>
+
+      </div>
     </header>
 
+   
     <section class="hero-panel" *ngIf="heroSections().length">
-      <article class="hero-slider-card" *ngFor="let section of heroSections(); trackBy: trackByHeroSection">
+      <article class="hero-slider-card hero-slider-main" *ngIf="heroSections()[0] as section">
         <ng-container *ngIf="heroSectionProduct(section.key, section.products) as product">
+          <div class="hero-slider-copy">
+            <span>Categorie promo</span>
+            <strong>{{ product.name }}</strong>
+            <p>{{ product.brand }} . {{ product.price }} TND</p>
+            <small class="hero-slider-subtitle">{{ section.title }} en vedette</small>
+
+            <button class="button primary hero-cta" type="button" (click)="openProduct(product)">
+              Voir le produit
+            </button>
+
+            <div class="slider-dots" *ngIf="section.products.length > 1">
+              <button
+                class="slider-dot"
+                type="button"
+                *ngFor="let preview of section.products; let i = index; trackBy: trackByProduct"
+                [class.active]="heroSectionIndex(section.key) === i"
+                (click)="goToHeroSectionProduct(section.key, i, $event)"
+                [attr.aria-label]="section.title + ' ' + (i + 1)"
+              ></button>
+            </div>
+          </div>
+
           <div class="hero-slider-media">
             <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
 
@@ -198,24 +209,20 @@
               >
             </button>
           </div>
+        </ng-container>
+      </article>
 
+      <article class="hero-slider-card hero-slider-side" *ngIf="heroSections().length > 1 && heroSections()[1] as section">
+        <ng-container *ngIf="heroSectionProduct(section.key, section.products) as product">
           <div class="hero-slider-copy">
             <span>{{ section.title }}</span>
             <strong>{{ product.name }}</strong>
-            <p>{{ product.brand }} . {{ product.price }} TND</p>
+            <p>{{ product.price }} TND</p>
             <small class="hero-slider-subtitle">{{ section.subtitle }}</small>
 
-            <div class="slider-preview-row" *ngIf="section.products.length > 1">
-              <button
-                class="slider-preview-thumb slider-preview-product"
-                type="button"
-                *ngFor="let preview of section.products.slice(0, 3); let i = index; trackBy: trackByProduct"
-                [class.active]="heroSectionIndex(section.key) === i"
-                (click)="goToHeroSectionProduct(section.key, i, $event)"
-              >
-                <img [src]="preview.imageUrl" [alt]="preview.name" loading="lazy" crossorigin="anonymous" />
-              </button>
-            </div>
+            <button class="button primary hero-cta" type="button" (click)="openProduct(product)">
+              Voir le produit
+            </button>
 
             <div class="slider-dots" *ngIf="section.products.length > 1">
               <button
@@ -228,22 +235,33 @@
               ></button>
             </div>
           </div>
+
+          <div class="hero-slider-media">
+            <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
+
+            <button
+              class="slider-nav slider-nav-prev"
+              type="button"
+              *ngIf="section.products.length > 1"
+              (click)="prevHeroSectionProduct(section.key, section.products, $event)"
+            >
+              <
+            </button>
+
+            <button
+              class="slider-nav slider-nav-next"
+              type="button"
+              *ngIf="section.products.length > 1"
+              (click)="nextHeroSectionProduct(section.key, section.products, $event)"
+            >
+              >
+            </button>
+          </div>
         </ng-container>
       </article>
     </section>
 
-    <section class="category-strip" *ngIf="categoryCards().length">
-      <button
-        class="category-pill"
-        type="button"
-        *ngFor="let category of categoryCards(); trackBy: trackByCategoryCard"
-        [class.active]="filterCategory() === category.name"
-        (click)="selectCategory(category.name)"
-      >
-        <span>{{ category.name }}</span>
-        <small>{{ category.count }}</small>
-      </button>
-    </section>
+    
 
     <ng-container *ngIf="filteredProductsByCategory().length; else emptyResults">
       <section
@@ -252,10 +270,10 @@
       >
         <div class="section-heading">
           <div>
-            <span class="section-kicker">Categorie</span>
+            <span class="section-kicker">Selection smartphones</span>
             <h2>{{ group.category }}</h2>
           </div>
-          <span class="section-count">{{ group.totalItems }} produit(s)</span>
+          <!-- <span class="section-count">{{ group.totalItems }} produit(s)</span> -->
         </div>
 
         <div class="products">
@@ -271,18 +289,6 @@
             <div class="product-card-image-wrapper" *ngIf="product.imageUrl">
               <img class="product-image" [src]="product.imageUrl" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
               <span class="product-chip">{{ product.etat }}</span>
-
-              <div class="product-thumbnails" *ngIf="product.images && product.images.length > 1">
-                <img
-                  *ngFor="let img of product.images.slice(0, 5)"
-                  [src]="img"
-                  [alt]="'Miniature ' + product.name"
-                  class="thumbnail"
-                  (click)="$event.stopPropagation(); product.imageUrl = img"
-                  loading="lazy"
-                  crossorigin="anonymous"
-                />
-              </div>
             </div>
 
             <div class="product-card-body">
@@ -404,6 +410,26 @@
         <h3>Informations de contact</h3>
 
         <div class="order-contact-field">
+          <label>Nom</label>
+          <input
+            type="text"
+            placeholder="Votre nom complet"
+            [value]="customerName()"
+            (input)="customerName.set($any($event.target).value)"
+          />
+        </div>
+
+        <div class="order-contact-field">
+          <label>Adresse</label>
+          <input
+            type="text"
+            placeholder="Votre adresse"
+            [value]="customerAddress()"
+            (input)="customerAddress.set($any($event.target).value)"
+          />
+        </div>
+
+        <div class="order-contact-field">
           <label>Telephone</label>
           <input
             type="tel"
@@ -424,7 +450,7 @@
         </div>
 
         <p class="order-contact-hint" *ngIf="cart().length > 0 && !isOrderContactValid()">
-          Veuillez saisir un telephone valide ou un email valide
+          Veuillez saisir votre nom, votre adresse, puis un telephone valide ou un email valide
         </p>
       </div>
     </div>

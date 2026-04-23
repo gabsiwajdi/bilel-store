@@ -70,6 +70,8 @@ export class App implements OnInit, OnDestroy {
   protected readonly products = signal<Product[]>(defaultProducts);
   protected readonly cart = signal<CartItem[]>([]);
   protected readonly showCartModal = signal(false);
+  protected readonly customerName = signal('');
+  protected readonly customerAddress = signal('');
   protected readonly customerPhone = signal('');
   protected readonly customerEmail = signal('');
   protected readonly filterId = signal('');
@@ -214,7 +216,9 @@ export class App implements OnInit, OnDestroy {
   );
 
   protected readonly isOrderContactValid = computed(() =>
-    this.isPhoneValid(this.customerPhone()) || this.isEmailValid(this.customerEmail())
+    this.customerName().trim().length > 1 &&
+    this.customerAddress().trim().length > 3 &&
+    (this.isPhoneValid(this.customerPhone()) || this.isEmailValid(this.customerEmail()))
   );
 
   protected readonly instagramLink = signal('https://instagram.com/votre_boutique');
@@ -259,6 +263,10 @@ export class App implements OnInit, OnDestroy {
 
   clearCart() {
     this.cart.set([]);
+    this.customerName.set('');
+    this.customerAddress.set('');
+    this.customerPhone.set('');
+    this.customerEmail.set('');
   }
 
   protected toggleNavbar() {
@@ -368,7 +376,7 @@ export class App implements OnInit, OnDestroy {
         `${item.quantity}x ${item.name || item.brand} (${item.type || item.subcategory}) - ${item.price} TND`
     );
 
-    return `Bonjour,%0AJ'aimerais commander :%0A${lines.join('%0A')}%0A%0ATelephone : ${this.customerPhone().trim()}%0AEmail : ${this.customerEmail().trim()}%0A%0ATotal : ${this.cartTotal()} TND`;
+    return `Bonjour,%0AJ'aimerais commander :%0A${lines.join('%0A')}%0A%0ANom : ${this.customerName().trim()}%0AAdresse : ${this.customerAddress().trim()}%0ATelephone : ${this.customerPhone().trim()}%0AEmail : ${this.customerEmail().trim()}%0A%0ATotal : ${this.cartTotal()} TND`;
   }
 
   public async ngOnInit() {
@@ -709,7 +717,7 @@ export class App implements OnInit, OnDestroy {
       void Swal.fire({
         icon: 'warning',
         title: 'Informations manquantes',
-        text: 'Merci de saisir un numero de telephone valide ou une adresse email valide pour confirmer la commande.'
+        text: 'Merci de saisir votre nom, votre adresse, puis un numero de telephone valide ou une adresse email valide pour confirmer la commande.'
       });
     }
 
@@ -857,7 +865,7 @@ export class App implements OnInit, OnDestroy {
       msg += `- ${item.brand} ${item.subcategory} x${item.quantity}\n`;
     });
 
-    msg += `\nTelephone : ${this.customerPhone().trim() || 'Non fourni'}\nEmail : ${this.customerEmail().trim() || 'Non fourni'}\n`;
+    msg += `\nNom : ${this.customerName().trim() || 'Non fourni'}\nAdresse : ${this.customerAddress().trim() || 'Non fournie'}\nTelephone : ${this.customerPhone().trim() || 'Non fourni'}\nEmail : ${this.customerEmail().trim() || 'Non fourni'}\n`;
     msg += `\nTotal : ${this.cartTotal()} TND\n\nMerci de confirmer la commande`;
 
     return encodeURIComponent(msg);
@@ -878,7 +886,7 @@ export class App implements OnInit, OnDestroy {
     const body = items.map((item) => `- ${item.brand} ${item.subcategory} x${item.quantity}`).join('\n');
     const total = this.cartTotal();
     const subject = 'Commande Bilel WordStore';
-    const message = `Bonjour,\n\nJe souhaite commander :\n\n${body}\n\nTelephone : ${this.customerPhone().trim() || 'Non fourni'}\nEmail : ${this.customerEmail().trim() || 'Non fourni'}\n\nTotal: ${total} TND\n\nMerci.`;
+    const message = `Bonjour,\n\nJe souhaite commander :\n\n${body}\n\nNom : ${this.customerName().trim() || 'Non fourni'}\nAdresse : ${this.customerAddress().trim() || 'Non fournie'}\nTelephone : ${this.customerPhone().trim() || 'Non fourni'}\nEmail : ${this.customerEmail().trim() || 'Non fourni'}\n\nTotal: ${total} TND\n\nMerci.`;
 
     return `mailto:${SHOP_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
   }
@@ -899,24 +907,28 @@ export class App implements OnInit, OnDestroy {
 
     const hasValidPhone = this.isPhoneValid(this.customerPhone());
     const hasValidEmail = this.isEmailValid(this.customerEmail());
+    const customerName = this.customerName().trim() || 'Client';
+    const customerAddress = this.customerAddress().trim() || 'Non fournie';
     const customerPhone = hasValidPhone ? this.customerPhone().trim() : 'Non fourni';
     const customerEmail = hasValidEmail ? this.customerEmail().trim() : 'Non fourni';
-    const orderMessage = `Nouvelle commande depuis le site\n\nProduits:\n${orderDetails || 'Panier vide'}\n\nTelephone: ${customerPhone}\nEmail: ${customerEmail}\nTotal: ${this.cartTotal()} TND`;
+    const orderMessage = `Nouvelle commande depuis le site\n\nProduits:\n${orderDetails || 'Panier vide'}\n\nNom: ${customerName}\nAdresse: ${customerAddress}\nTelephone: ${customerPhone}\nEmail: ${customerEmail}\nTotal: ${this.cartTotal()} TND`;
 
     const templateParams = {
       to_email: SHOP_EMAIL,
+      customer_name: customerName,
+      customer_address: customerAddress,
       customer_email: customerEmail,
       customer_phone: customerPhone,
       order_details: orderDetails,
       order_total: this.cartTotal(),
-      customer_name: 'Client',
       from_email: customerEmail,
       reply_to: customerEmail,
+      address: customerAddress,
       phone: customerPhone,
       subject: 'Nouvelle commande Bilel WordStore',
       message: orderMessage,
-      from_name: 'Client',
-      name: 'Client',
+      from_name: customerName,
+      name: customerName,
       email: customerEmail,
       title: 'Nouvelle commande Bilel WordStore',
       panier: orderDetails,
@@ -931,8 +943,6 @@ export class App implements OnInit, OnDestroy {
         text: 'Votre commande a ete envoyee avec succes.'
       });
       this.clearCart();
-      this.customerPhone.set('');
-      this.customerEmail.set('');
       this.closeCartModal();
     } catch (error) {
       console.error('Erreur lors de l envoi de l email:', error);
