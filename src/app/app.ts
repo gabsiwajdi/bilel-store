@@ -1,5 +1,5 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import * as XLSX from 'xlsx';
 import emailjs from '@emailjs/browser';
 import Swal from 'sweetalert2';
@@ -37,9 +37,11 @@ const PRODUCTS_SHEET_URL =
   templateUrl: './app.html',
   styleUrls: ['./app.css']
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
+  private sliderIntervalId: ReturnType<typeof setInterval> | null = null;
+  private readonly pageSize = 6;
 
   protected readonly products = signal<Product[]>(defaultProducts);
   protected readonly cart = signal<CartItem[]>([]);
@@ -56,45 +58,65 @@ export class App implements OnInit {
   protected readonly filterDescription = signal('');
   protected readonly filterPriceMin = signal('');
   protected readonly filterPriceMax = signal('');
+  protected readonly categoryPages = signal<Record<string, number>>({});
+  protected readonly sliderIndexes = signal<Record<number, number>>({});
 
-  protected readonly availableCategories = computed(() => this.uniqueValues('category'));
-  protected readonly availableSubcategories = computed(() => {
-    const selectedCategory = this.filterCategory();
-    if (!selectedCategory) return this.uniqueValues('subcategory');
-    return this.uniqueValuesFiltered('subcategory', 'category', selectedCategory);
+  protected readonly availableCategories = computed(() =>
+    this.uniqueValuesFromProducts(this.productsForFacet('category'), 'category')
+  );
+  protected readonly categoryCards = computed(() =>
+    this.availableCategories().map((category) => {
+      const products = this.productsForFacetValue('category', category);
+      const preview = products.find((product) => product.imageUrl)?.imageUrl || '';
+
+      return {
+        name: category,
+        count: products.length,
+        preview
+      };
+    })
+  );
+  protected readonly filteredProductsByCategory = computed(() => {
+    const grouped = new Map<string, Product[]>();
+
+    for (const product of this.filteredProducts()) {
+      const key = product.category || 'Autres';
+      const current = grouped.get(key) || [];
+      current.push(product);
+      grouped.set(key, current);
+    }
+
+    return Array.from(grouped.entries())
+      .map(([category, products]) => {
+        const totalPages = Math.max(1, Math.ceil(products.length / this.pageSize));
+        const currentPage = Math.min(this.categoryPage(category), totalPages);
+        const start = (currentPage - 1) * this.pageSize;
+
+        return {
+          category,
+          totalItems: products.length,
+          totalPages,
+          currentPage,
+          products: products.slice(start, start + this.pageSize)
+        };
+      })
+      .sort((a, b) => a.category.localeCompare(b.category, 'fr', { sensitivity: 'base' }));
   });
-  protected readonly availableBrands = computed(() => {
-    const selectedCategory = this.filterCategory();
-    const selectedSubcategory = this.filterSubcategory();
-    let filteredProducts = this.products();
-    if (selectedCategory) {
-      filteredProducts = filteredProducts.filter(p => p.category === selectedCategory);
-    }
-    if (selectedSubcategory) {
-      filteredProducts = filteredProducts.filter(p => p.subcategory === selectedSubcategory);
-    }
-    return Array.from(
-      new Set(filteredProducts.map((product) => String(product.brand || '').trim()).filter(Boolean))
-    ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  protected readonly featuredProducts = computed(() => {
+    const source = this.filteredProducts().length ? this.filteredProducts() : this.products();
+    return source
+      .filter((product) => ((product.images && product.images.length) || product.imageUrl))
+      .slice(0, 2);
   });
-  protected readonly availableStates = computed(() => {
-    const selectedCategory = this.filterCategory();
-    const selectedSubcategory = this.filterSubcategory();
-    const selectedBrand = this.filterBrand();
-    let filteredProducts = this.products();
-    if (selectedCategory) {
-      filteredProducts = filteredProducts.filter(p => p.category === selectedCategory);
-    }
-    if (selectedSubcategory) {
-      filteredProducts = filteredProducts.filter(p => p.subcategory === selectedSubcategory);
-    }
-    if (selectedBrand) {
-      filteredProducts = filteredProducts.filter(p => p.brand === selectedBrand);
-    }
-    return Array.from(
-      new Set(filteredProducts.map((product) => String(product.etat || '').trim()).filter(Boolean))
-    ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
-  });
+  protected readonly availableSubcategories = computed(() =>
+    this.uniqueValuesFromProducts(this.productsForFacet('subcategory'), 'subcategory')
+  );
+  protected readonly availableBrands = computed(() =>
+    this.uniqueValuesFromProducts(this.productsForFacet('brand'), 'brand')
+  );
+  protected readonly availableStates = computed(() =>
+    this.uniqueValuesFromProducts(this.productsForFacet('etat'), 'etat')
+  );
   protected readonly totalProducts = computed(() => this.products().length);
   protected readonly priceMin = computed(() => {
     const values = this.products().map((product) => product.price);
@@ -203,12 +225,25 @@ export class App implements OnInit {
     this.filterPriceMax.set('');
   }
 
+  protected selectCategory(category: string) {
+    if (this.filterCategory() === category) {
+      this.resetFilters();
+      return;
+    }
+
+    this.onCategoryChange(category);
+    this.setCategoryPage(category, 1);
+  }
+
   protected onCategoryChange(value: string) {
     this.filterCategory.set(value);
     // Reset dependent filters
     this.filterSubcategory.set('');
     this.filterBrand.set('');
     this.filterEtat.set('');
+    if (value) {
+      this.setCategoryPage(value, 1);
+    }
   }
 
   protected onSubcategoryChange(value: string) {
@@ -289,6 +324,14 @@ export class App implements OnInit {
     }
 
     await this.loadProductsFromSheet();
+    this.startSliderAutoplay();
+  }
+
+  public ngOnDestroy() {
+    if (this.sliderIntervalId) {
+      clearInterval(this.sliderIntervalId);
+      this.sliderIntervalId = null;
+    }
   }
 
   protected async loadProductsFromSheet() {
@@ -340,11 +383,11 @@ export class App implements OnInit {
             'Neuf'
         );
 
-        const img0 = String(row['image'] ?? '');
-        const img1 = String(row['image1'] ?? '');
-        const img2 = String(row['image2'] ?? '');
-        const img3 = String(row['image3'] ?? '');
-        const img4 = String(row['image4'] ?? '');
+        const img0 = this.normalizeImageUrl(String(row['image'] ?? ''));
+        const img1 = this.normalizeImageUrl(String(row['image1'] ?? ''));
+        const img2 = this.normalizeImageUrl(String(row['image2'] ?? ''));
+        const img3 = this.normalizeImageUrl(String(row['image3'] ?? ''));
+        const img4 = this.normalizeImageUrl(String(row['image4'] ?? ''));
 
         const images = [...new Set([img0, img1, img2, img3, img4].filter((img) => img && img.trim() !== ''))].slice(0, 5);
 
@@ -396,6 +439,12 @@ export class App implements OnInit {
     ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
   }
 
+  protected uniqueValuesFromProducts(products: Product[], field: keyof Product) {
+    return Array.from(
+      new Set(products.map((product) => String(product[field] || '').trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  }
+
   protected uniqueValuesFiltered(field: keyof Product, filterField: keyof Product, filterValue: string) {
     return Array.from(
       new Set(
@@ -411,6 +460,82 @@ export class App implements OnInit {
     return this.products().filter((product) => String(product[field] || '').trim() === value).length;
   }
 
+  protected productsByCategory(category: string) {
+    return this.products().filter((product) => String(product.category || '').trim() === category);
+  }
+
+  protected productsForFacet(excludedField: keyof Product) {
+    return this.products().filter((product) => this.matchesFilters(product, excludedField));
+  }
+
+  protected productsForFacetValue(field: keyof Product, value: string) {
+    return this.productsForFacet(field).filter(
+      (product) => String(product[field] || '').trim() === value
+    );
+  }
+
+  protected categoryPage(category: string) {
+    return this.categoryPages()[category] || 1;
+  }
+
+  protected setCategoryPage(category: string, page: number) {
+    this.categoryPages.update((pages) => ({
+      ...pages,
+      [category]: Math.max(1, page)
+    }));
+  }
+
+  protected nextCategoryPage(category: string, totalPages: number) {
+    this.setCategoryPage(category, Math.min(totalPages, this.categoryPage(category) + 1));
+  }
+
+  protected prevCategoryPage(category: string) {
+    this.setCategoryPage(category, Math.max(1, this.categoryPage(category) - 1));
+  }
+
+  protected sliderImage(product: Product) {
+    const images = this.productImages(product);
+    return images[this.sliderIndex(product) % images.length] || product.imageUrl;
+  }
+
+  protected sliderIndex(product: Product) {
+    return this.sliderIndexes()[product.id] || 0;
+  }
+
+  protected nextSliderImage(product: Product, event?: Event) {
+    event?.stopPropagation();
+    const images = this.productImages(product);
+    if (images.length <= 1) {
+      return;
+    }
+
+    this.sliderIndexes.update((indexes) => ({
+      ...indexes,
+      [product.id]: (this.sliderIndex(product) + 1) % images.length
+    }));
+  }
+
+  protected prevSliderImage(product: Product, event?: Event) {
+    event?.stopPropagation();
+    const images = this.productImages(product);
+    if (images.length <= 1) {
+      return;
+    }
+
+    this.sliderIndexes.update((indexes) => ({
+      ...indexes,
+      [product.id]: (this.sliderIndex(product) - 1 + images.length) % images.length
+    }));
+  }
+
+  protected goToSliderImage(product: Product, index: number, event?: Event) {
+    event?.stopPropagation();
+    this.sliderIndexes.update((indexes) => ({
+      ...indexes,
+      [product.id]: index
+    }));
+  }
+
   protected formatFilterOption(field: keyof Product, value: string) {
     return `${value} (${this.countByField(field, value)})`;
   }
@@ -421,6 +546,24 @@ export class App implements OnInit {
 
   protected trackByText(index: number, item: string) {
     return item;
+  }
+
+  protected trackByCategoryCard(
+    index: number,
+    item: {
+      name: string;
+    }
+  ) {
+    return item.name;
+  }
+
+  protected trackByCategoryGroup(
+    index: number,
+    item: {
+      category: string;
+    }
+  ) {
+    return item.category;
   }
 
   protected updateCustomerPhone(value: string) {
@@ -482,6 +625,92 @@ export class App implements OnInit {
 
     const hasOpenModal = Boolean(this.selectedProduct) || this.showCartModal();
     document.body.classList.toggle('modal-open', hasOpenModal);
+  }
+
+  private matchesFilters(product: Product, excludedField?: keyof Product) {
+    const normalize = (value: string) => value.toLowerCase();
+    const compareContains = (field: string, filter: string) =>
+      !filter || normalize(field).includes(normalize(filter));
+    const compareExact = (field: string, filter: string) =>
+      !filter || normalize(field) === normalize(filter);
+
+    const minPrice = Number(this.filterPriceMin());
+    const maxPrice = Number(this.filterPriceMax());
+
+    return (
+      (excludedField === 'name' || compareContains(product.name, this.filterName())) &&
+      (excludedField === 'type' || compareContains(product.type, this.filterType())) &&
+      (excludedField === 'category' || compareExact(product.category, this.filterCategory())) &&
+      (excludedField === 'subcategory' ||
+        compareExact(product.subcategory, this.filterSubcategory())) &&
+      (excludedField === 'brand' || compareExact(product.brand, this.filterBrand())) &&
+      (excludedField === 'etat' || compareExact(product.etat, this.filterEtat())) &&
+      (excludedField === 'description' ||
+        compareContains(product.description, this.filterDescription())) &&
+      (!this.filterPriceMin() || product.price >= minPrice) &&
+      (!this.filterPriceMax() || product.price <= maxPrice)
+    );
+  }
+
+  private startSliderAutoplay() {
+    if (!this.isBrowser) {
+      return;
+    }
+
+    if (this.sliderIntervalId) {
+      clearInterval(this.sliderIntervalId);
+    }
+
+    this.sliderIntervalId = setInterval(() => {
+      for (const product of this.featuredProducts()) {
+        this.nextSliderImage(product);
+      }
+    }, 4000);
+  }
+
+  private productImages(product: Product) {
+    const images = (product.images || []).filter((img) => img && img.trim() !== '');
+    if (images.length) {
+      return images;
+    }
+
+    return product.imageUrl ? [product.imageUrl] : [];
+  }
+
+  private normalizeImageUrl(url: string) {
+    const value = String(url || '').trim();
+    if (!value) {
+      return '';
+    }
+
+    try {
+      const parsed = new URL(value);
+      const hostname = parsed.hostname.toLowerCase();
+
+      if (hostname.endsWith('drive.google.com')) {
+        if (parsed.pathname.startsWith('/file/d/')) {
+          const match = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+          if (match?.[1]) {
+            const converted = `https://drive.google.com/uc?export=view&id=${match[1]}`;
+            console.log('Converted Drive URL:', value, '->', converted);
+            return converted;
+          }
+        }
+
+        if (parsed.pathname === '/open' || parsed.pathname === '/uc') {
+          const id = parsed.searchParams.get('id');
+          if (id) {
+            const converted = `https://drive.google.com/uc?export=view&id=${id}`;
+            console.log('Converted Drive URL:', value, '->', converted);
+            return converted;
+          }
+        }
+      }
+    } catch {
+      // Keep the original value if URL parsing fails.
+    }
+
+    return value;
   }
 
   generateOrderMessage(): string {
