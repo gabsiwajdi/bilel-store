@@ -42,6 +42,30 @@ export class App implements OnInit, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(this.platformId);
   private sliderIntervalId: ReturnType<typeof setInterval> | null = null;
   private readonly pageSize = 6;
+  private readonly smartphoneKeywords = [
+    'smartphone',
+    'telephone',
+    'telephone portable',
+    'mobile',
+    'iphone',
+    'android'
+  ];
+  private readonly accessoryKeywords = [
+    'accessoire',
+    'accessories',
+    'coque',
+    'chargeur',
+    'cable',
+    'ecouteur',
+    'ecouteurs',
+    'airpods',
+    'buds',
+    'casque',
+    'montre',
+    'watch',
+    'support',
+    'power bank'
+  ];
 
   protected readonly products = signal<Product[]>(defaultProducts);
   protected readonly cart = signal<CartItem[]>([]);
@@ -60,6 +84,7 @@ export class App implements OnInit, OnDestroy {
   protected readonly filterPriceMax = signal('');
   protected readonly categoryPages = signal<Record<string, number>>({});
   protected readonly sliderIndexes = signal<Record<number, number>>({});
+  protected readonly heroSectionIndexes = signal<Record<string, number>>({});
 
   protected readonly availableCategories = computed(() =>
     this.uniqueValuesFromProducts(this.productsForFacet('category'), 'category')
@@ -107,6 +132,34 @@ export class App implements OnInit, OnDestroy {
     return source
       .filter((product) => ((product.images && product.images.length) || product.imageUrl))
       .slice(0, 2);
+  });
+  protected readonly heroSections = computed(() => {
+    const source = this.filteredProducts().length ? this.filteredProducts() : this.products();
+    const visualProducts = source.filter(
+      (product) => this.productImages(product).length > 0 || Boolean(product.imageUrl)
+    );
+    const smartphoneProducts = visualProducts.filter((product) => this.isSmartphoneProduct(product));
+    const accessoryProducts = visualProducts.filter((product) => this.isAccessoryProduct(product));
+    const remainingProducts = visualProducts.filter(
+      (product) =>
+        !smartphoneProducts.some((item) => item.id === product.id) &&
+        !accessoryProducts.some((item) => item.id === product.id)
+    );
+
+    return [
+      {
+        key: 'smartphones',
+        title: 'Smartphones',
+        subtitle: 'Selection mobile',
+        products: smartphoneProducts
+      },
+      {
+        key: 'accessories',
+        title: 'Accessoires',
+        subtitle: 'Selection accessoires',
+        products: accessoryProducts.length ? accessoryProducts : remainingProducts
+      }
+    ].filter((section) => section.products.length);
   });
   protected readonly availableSubcategories = computed(() =>
     this.uniqueValuesFromProducts(this.productsForFacet('subcategory'), 'subcategory')
@@ -502,6 +555,50 @@ export class App implements OnInit, OnDestroy {
     return this.sliderIndexes()[product.id] || 0;
   }
 
+  protected heroSectionIndex(sectionKey: string) {
+    return this.heroSectionIndexes()[sectionKey] || 0;
+  }
+
+  protected heroSectionProduct(sectionKey: string, products: Product[]) {
+    if (!products.length) {
+      return null;
+    }
+
+    return products[this.heroSectionIndex(sectionKey) % products.length];
+  }
+
+  protected nextHeroSectionProduct(sectionKey: string, products: Product[], event?: Event) {
+    event?.stopPropagation();
+    if (products.length <= 1) {
+      return;
+    }
+
+    this.heroSectionIndexes.update((indexes) => ({
+      ...indexes,
+      [sectionKey]: (this.heroSectionIndex(sectionKey) + 1) % products.length
+    }));
+  }
+
+  protected prevHeroSectionProduct(sectionKey: string, products: Product[], event?: Event) {
+    event?.stopPropagation();
+    if (products.length <= 1) {
+      return;
+    }
+
+    this.heroSectionIndexes.update((indexes) => ({
+      ...indexes,
+      [sectionKey]: (this.heroSectionIndex(sectionKey) - 1 + products.length) % products.length
+    }));
+  }
+
+  protected goToHeroSectionProduct(sectionKey: string, index: number, event?: Event) {
+    event?.stopPropagation();
+    this.heroSectionIndexes.update((indexes) => ({
+      ...indexes,
+      [sectionKey]: index
+    }));
+  }
+
   protected nextSliderImage(product: Product, event?: Event) {
     event?.stopPropagation();
     const images = this.productImages(product);
@@ -564,6 +661,15 @@ export class App implements OnInit, OnDestroy {
     }
   ) {
     return item.category;
+  }
+
+  protected trackByHeroSection(
+    index: number,
+    item: {
+      key: string;
+    }
+  ) {
+    return item.key;
   }
 
   protected updateCustomerPhone(value: string) {
@@ -665,6 +771,10 @@ export class App implements OnInit, OnDestroy {
       for (const product of this.featuredProducts()) {
         this.nextSliderImage(product);
       }
+
+      for (const section of this.heroSections()) {
+        this.nextHeroSectionProduct(section.key, section.products);
+      }
     }, 4000);
   }
 
@@ -725,6 +835,19 @@ export class App implements OnInit, OnDestroy {
     }
 
     return value;
+  }
+
+  private isSmartphoneProduct(product: Product) {
+    return this.matchesKeyword(product, this.smartphoneKeywords) || !this.isAccessoryProduct(product);
+  }
+
+  private isAccessoryProduct(product: Product) {
+    return this.matchesKeyword(product, this.accessoryKeywords);
+  }
+
+  private matchesKeyword(product: Product, keywords: string[]) {
+    const haystack = `${product.category} ${product.subcategory} ${product.type} ${product.name}`.toLowerCase();
+    return keywords.some((keyword) => haystack.includes(keyword));
   }
 
   generateOrderMessage(): string {

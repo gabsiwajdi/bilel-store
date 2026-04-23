@@ -174,58 +174,61 @@
       <button class="cart-btn" type="button" (click)="openCartModal($event)">Panier {{ cartCount() }}</button>
     </header>
 
-    <section class="hero-panel" *ngIf="featuredProducts().length">
-      <article class="hero-slider-card" *ngFor="let product of featuredProducts(); trackBy: trackByProduct">
-        <div class="hero-slider-media">
-          <img [src]="sliderImage(product)" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
+    <section class="hero-panel" *ngIf="heroSections().length">
+      <article class="hero-slider-card" *ngFor="let section of heroSections(); trackBy: trackByHeroSection">
+        <ng-container *ngIf="heroSectionProduct(section.key, section.products) as product">
+          <div class="hero-slider-media">
+            <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
 
-          <button
-            class="slider-nav slider-nav-prev"
-            type="button"
-            *ngIf="product.images && product.images.length > 1"
-            (click)="prevSliderImage(product, $event)"
-          >
-            <
-          </button>
-
-          <button
-            class="slider-nav slider-nav-next"
-            type="button"
-            *ngIf="product.images && product.images.length > 1"
-            (click)="nextSliderImage(product, $event)"
-          >
-            >
-          </button>
-        </div>
-
-        <div class="hero-slider-copy">
-          <span>{{ product.category }}</span>
-          <strong>{{ product.name }}</strong>
-          <p>{{ product.brand }} . {{ product.price }} TND</p>
-
-          <div class="slider-preview-row" *ngIf="product.images && product.images.length > 1">
             <button
-              class="slider-preview-thumb"
+              class="slider-nav slider-nav-prev"
               type="button"
-              *ngFor="let img of product.images.slice(0, 3); let i = index; trackBy: trackByText"
-              [class.active]="sliderIndex(product) === i"
-              (click)="goToSliderImage(product, i, $event)"
+              *ngIf="section.products.length > 1"
+              (click)="prevHeroSectionProduct(section.key, section.products, $event)"
             >
-              <img [src]="img" [alt]="'Preview ' + product.name" loading="lazy" crossorigin="anonymous" />
+              <
+            </button>
+
+            <button
+              class="slider-nav slider-nav-next"
+              type="button"
+              *ngIf="section.products.length > 1"
+              (click)="nextHeroSectionProduct(section.key, section.products, $event)"
+            >
+              >
             </button>
           </div>
 
-          <div class="slider-dots" *ngIf="product.images && product.images.length > 1">
-            <button
-              class="slider-dot"
-              type="button"
-              *ngFor="let img of product.images; let i = index; trackBy: trackByText"
-              [class.active]="sliderIndex(product) === i"
-              (click)="goToSliderImage(product, i, $event)"
-              [attr.aria-label]="'Image ' + (i + 1)"
-            ></button>
+          <div class="hero-slider-copy">
+            <span>{{ section.title }}</span>
+            <strong>{{ product.name }}</strong>
+            <p>{{ product.brand }} . {{ product.price }} TND</p>
+            <small class="hero-slider-subtitle">{{ section.subtitle }}</small>
+
+            <div class="slider-preview-row" *ngIf="section.products.length > 1">
+              <button
+                class="slider-preview-thumb slider-preview-product"
+                type="button"
+                *ngFor="let preview of section.products.slice(0, 3); let i = index; trackBy: trackByProduct"
+                [class.active]="heroSectionIndex(section.key) === i"
+                (click)="goToHeroSectionProduct(section.key, i, $event)"
+              >
+                <img [src]="preview.imageUrl" [alt]="preview.name" loading="lazy" crossorigin="anonymous" />
+              </button>
+            </div>
+
+            <div class="slider-dots" *ngIf="section.products.length > 1">
+              <button
+                class="slider-dot"
+                type="button"
+                *ngFor="let preview of section.products; let i = index; trackBy: trackByProduct"
+                [class.active]="heroSectionIndex(section.key) === i"
+                (click)="goToHeroSectionProduct(section.key, i, $event)"
+                [attr.aria-label]="section.title + ' ' + (i + 1)"
+              ></button>
+            </div>
           </div>
-        </div>
+        </ng-container>
       </article>
     </section>
 
