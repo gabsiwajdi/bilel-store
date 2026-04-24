@@ -386,7 +386,7 @@
       <div class="cart-list" *ngIf="cart().length > 0; else emptyCart">
         <div class="cart-item" *ngFor="let item of cart()">
           <div>
-            <p><strong>{{ item.name }}</strong> - {{ item.price }} TND</p>
+            <p><strong>{{ item.name }}</strong> ({{ item.quantity }}) - {{ item.price }} TND</p>
           </div>
           <div class="cart-controls">
             <button class="small" type="button" (click)="changeQuantity(item.id, -1)">-</button>
@@ -402,8 +402,18 @@
       </ng-template>
 
       <div class="cart-total" *ngIf="cart().length > 0">
-        <span>Total :</span>
-        <span>{{ cartTotal() }} TND</span>
+        <div class="cart-subtotal">
+          <span>Sous-total :</span>
+          <span>{{ cartSubtotal() }} TND</span>
+        </div>
+        <div class="cart-shipping">
+          <span>Frais de livraison :</span>
+          <span>8 TND</span>
+        </div>
+        <div class="cart-total-line">
+          <span>Total :</span>
+          <span>{{ cartTotal() }} TND</span>
+        </div>
       </div>
 
       <div class="order-contact" *ngIf="cart().length > 0">

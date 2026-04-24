@@ -212,6 +212,10 @@ export class App implements OnInit, OnDestroy {
   );
 
   protected readonly cartTotal = computed(() =>
+    this.cart().reduce((total, item) => total + item.price * item.quantity, 0) + 8
+  );
+
+  protected readonly cartSubtotal = computed(() =>
     this.cart().reduce((total, item) => total + item.price * item.quantity, 0)
   );
 
@@ -833,16 +837,18 @@ export class App implements OnInit, OnDestroy {
       return value;
     }
 
-    // If it's a relative path or just filename, assume it's in assets
-    if (!value.startsWith('/')) {
-      // Encode spaces and special characters in filename
-      const encodedValue = encodeURIComponent(value).replace(/%20/g, '%20');
-      const result = `/assets/${encodedValue}`;
-    //  console.log('Local image URL:', value, '->', result);
-      return result;
+    // If it's a relative path or just filename, assume it's in assets/src
+    const localPath = value.replace(/^\/+/, '');
+    if (localPath.startsWith('assets/src/')) {
+      return `/${localPath}`;
     }
 
-    return value;
+    if (localPath.startsWith('assets/')) {
+      return `/assets/src/${localPath.slice('assets/'.length)}`;
+    }
+
+    const encodedValue = encodeURIComponent(localPath).replace(/%20/g, '%20');
+    return `/assets/src/${encodedValue}`;
   }
 
   private isSmartphoneProduct(product: Product) {
