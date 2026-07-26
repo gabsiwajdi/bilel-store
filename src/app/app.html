@@ -143,23 +143,22 @@
       </div>
 
       <div class="header-nav-row">
-        <button class="menu-btn mega-btn" type="button" (click)="toggleNavbar()">
-          Recherche avancee
-        </button>
+  <button class="menu-btn mega-btn" type="button" (click)="toggleNavbar()">
+    Recherche avancee
+  </button>
 
-        <div class="header-categories" *ngIf="categoryCards().length">
-          <button
-            class="nav-category-link"
-            type="button"
-            *ngFor="let category of categoryCards() | slice:0:5; trackBy: trackByCategoryCard"
-            [class.active]="filterCategory() === category.name"
-            (click)="selectCategory(category.name)"
-          >
-            {{ category.name }}
-          </button>
-        </div>
-
-      </div>
+  <div class="header-categories" *ngIf="categoryCards().length">
+    <button
+      class="nav-category-link"
+      type="button"
+      *ngFor="let category of categoryCards(); trackBy: trackByCategoryCard"
+      [class.active]="filterCategory() === category.name"
+      (click)="selectCategory(category.name); closeNavbar()"
+    >
+      {{ category.name }}
+    </button>
+  </div>
+</div>
     </header>
 
    
