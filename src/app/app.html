@@ -94,21 +94,21 @@
         </label>
 
         <div class="header-contact-inline" aria-label="Coordonnees">
-          <a class="header-contact-item" href="tel:+21694276592" aria-label="Telephone98 104 789">
+          <a class="header-contact-item" [href]="'tel:+' + config().telephone" [attr.aria-label]="'Telephone ' + displayPhone()">
             <span class="header-contact-icon phone-icon" aria-hidden="true"></span>
-            <span>98 104 789</span>
+            <span>{{ displayPhone() }}</span>
           </a>
 
-          <span class="header-contact-item header-contact-text" aria-label="Adresse Aouina-Ariana,Tunisie">
+          <span class="header-contact-item header-contact-text" [attr.aria-label]="'Adresse ' + config().adresse">
             <span class="header-contact-icon location-icon" aria-hidden="true"></span>
-            <span>Aouina-Ariana,Tunisie</span>
+            <span>{{ config().adresse }}</span>
           </span>
         </div>
 
         <div class="header-actions">
           <a
             class="header-icon-link"
-            href="https://wa.me/21694276592?text=Bonjour"
+            [href]="'https://wa.me/' + config().whatsapp + '?text=Bonjour'"
             target="_blank"
             rel="noreferrer"
             aria-label="WhatsApp"
@@ -162,105 +162,35 @@
     </header>
 
    
-    <section class="hero-panel" *ngIf="heroSections().length">
-      <article class="hero-slider-card hero-slider-main" *ngIf="heroSections()[0] as section">
-        <ng-container *ngIf="heroSectionProduct(section.key, section.products) as product">
-          <div class="hero-slider-copy">
-            <span>Categorie promo</span>
-            <strong>{{ product.name }}</strong>
-            <p>{{ product.brand }} . {{ product.price }} TND</p>
-            <small class="hero-slider-subtitle">{{ section.title }} en vedette</small>
+    <section class="promo" *ngIf="heroSlides().length">
+      <ng-container *ngIf="heroSectionProduct('main', heroSlides()) as product">
+        <div class="promo-copy">
+          <h2>{{ product.name }}</h2>
+          <p class="promo-price">{{ product.brand }} à {{ product.price }} TND</p>
+          <p class="promo-text">{{ product.description }}</p>
+          <button class="promo-cta" type="button" (click)="addToCart(product)">Acheter maintenant →</button>
+        </div>
 
-            <button class="button primary hero-cta" type="button" (click)="openProduct(product)">
-              Voir le produit
-            </button>
+        <button class="promo-media" type="button" (click)="openProduct(product)" [attr.aria-label]="'Voir ' + product.name">
+          <img [src]="cutouts()[product.promoImage || product.imageUrl] || product.promoImage || product.imageUrl" [class.cutout]="product.promoImage || cutouts()[product.imageUrl]" [alt]="product.name" (error)="useNoImage($event)" />
+        </button>
+      </ng-container>
 
-            <div class="slider-dots" *ngIf="section.products.length > 1">
-              <button
-                class="slider-dot"
-                type="button"
-                *ngFor="let preview of section.products; let i = index; trackBy: trackByProduct"
-                [class.active]="heroSectionIndex(section.key) === i"
-                (click)="goToHeroSectionProduct(section.key, i, $event)"
-                [attr.aria-label]="section.title + ' ' + (i + 1)"
-              ></button>
-            </div>
-          </div>
+      <ng-container *ngIf="heroSlides().length > 1">
+        <button class="promo-nav prev" type="button" aria-label="Précédent" (click)="prevHeroSectionProduct('main', heroSlides())">‹</button>
+        <button class="promo-nav next" type="button" aria-label="Suivant" (click)="nextHeroSectionProduct('main', heroSlides())">›</button>
 
-          <div class="hero-slider-media">
-            <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
-
-            <button
-              class="slider-nav slider-nav-prev"
-              type="button"
-              *ngIf="section.products.length > 1"
-              (click)="prevHeroSectionProduct(section.key, section.products, $event)"
-            >
-              <
-            </button>
-
-            <button
-              class="slider-nav slider-nav-next"
-              type="button"
-              *ngIf="section.products.length > 1"
-              (click)="nextHeroSectionProduct(section.key, section.products, $event)"
-            >
-              >
-            </button>
-          </div>
-        </ng-container>
-      </article>
-
-      <article class="hero-slider-card hero-slider-side" *ngIf="heroSections().length > 1 && heroSections()[1] as section">
-        <ng-container *ngIf="heroSectionProduct(section.key, section.products) as product">
-          <div class="hero-slider-copy">
-            <span>{{ section.title }}</span>
-            <strong>{{ product.name }}</strong>
-            <p>{{ product.price }} TND</p>
-            <small class="hero-slider-subtitle">{{ section.subtitle }}</small>
-
-            <button class="button primary hero-cta" type="button" (click)="openProduct(product)">
-              Voir le produit
-            </button>
-
-            <div class="slider-dots" *ngIf="section.products.length > 1">
-              <button
-                class="slider-dot"
-                type="button"
-                *ngFor="let preview of section.products; let i = index; trackBy: trackByProduct"
-                [class.active]="heroSectionIndex(section.key) === i"
-                (click)="goToHeroSectionProduct(section.key, i, $event)"
-                [attr.aria-label]="section.title + ' ' + (i + 1)"
-              ></button>
-            </div>
-          </div>
-
-          <div class="hero-slider-media">
-            <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
-
-            <button
-              class="slider-nav slider-nav-prev"
-              type="button"
-              *ngIf="section.products.length > 1"
-              (click)="prevHeroSectionProduct(section.key, section.products, $event)"
-            >
-              <
-            </button>
-
-            <button
-              class="slider-nav slider-nav-next"
-              type="button"
-              *ngIf="section.products.length > 1"
-              (click)="nextHeroSectionProduct(section.key, section.products, $event)"
-            >
-              >
-            </button>
-          </div>
-        </ng-container>
-      </article>
+        <div class="promo-dots">
+          <button
+            type="button"
+            *ngFor="let slide of heroSlides(); let i = index"
+            [class.active]="heroSectionIndex('main') % heroSlides().length === i"
+            (click)="goToHeroSectionProduct('main', i)"
+            [attr.aria-label]="'Article ' + (i + 1)"
+          ></button>
+        </div>
+      </ng-container>
     </section>
-
-    
 
     <ng-container *ngIf="filteredProductsByCategory().length; else emptyResults">
       <section
@@ -285,8 +215,8 @@
             (keydown.enter)="openProduct(product)"
             (keydown.space)="openProduct(product); $event.preventDefault()"
           >
-            <div class="product-card-image-wrapper" *ngIf="product.imageUrl">
-              <img class="product-image" [src]="product.imageUrl" [alt]="product.name" loading="lazy" crossorigin="anonymous" />
+            <div class="product-card-image-wrapper">
+              <img class="product-image" [src]="product.imageUrl || noImage" [alt]="product.name" loading="lazy" (error)="useNoImage($event)" />
               <span class="product-chip">{{ product.etat }}</span>
             </div>
 
@@ -400,21 +330,6 @@
         <p class="empty-message">Panier vide</p>
       </ng-template>
 
-      <div class="cart-total" *ngIf="cart().length > 0">
-        <div class="cart-subtotal">
-          <span>Sous-total :</span>
-          <span>{{ cartSubtotal() }} TND</span>
-        </div>
-        <div class="cart-shipping">
-          <span>Frais de livraison :</span>
-          <span>8 TND</span>
-        </div>
-        <div class="cart-total-line">
-          <span>Total :</span>
-          <span>{{ cartTotal() }} TND</span>
-        </div>
-      </div>
-
       <div class="order-contact" *ngIf="cart().length > 0">
         <h3>Informations de contact</h3>
 
@@ -462,12 +377,21 @@
           Veuillez saisir votre nom, votre adresse, puis un telephone valide ou un email valide
         </p>
       </div>
+
+      <dl class="cart-recap" *ngIf="cart().length > 0">
+        <div><dt>Sous-total :</dt><dd>{{ cartSubtotal() }} TND</dd></div>
+        <div><dt>Frais de livraison :</dt><dd>{{ config().frais_livraison }} TND</dd></div>
+        <div class="cart-recap-total"><dt>Total :</dt><dd>{{ cartTotal() }} TND</dd></div>
+      </dl>
     </div>
 
     <div class="order-actions" *ngIf="cart().length > 0">
       <button class="button primary" type="button" [disabled]="!isOrderContactValid()" (click)="sendOrderEmail()">
         Envoyer la commande
       </button>
+      <a class="button whatsapp-order" *ngIf="isOrderContactValid()" [href]="whatsappOrderLink()" target="_blank" rel="noopener">
+        Commander par WhatsApp
+      </a>
       <button class="button secondary" type="button" (click)="clearCart()">Vider panier</button>
       <button class="button secondary" type="button" (click)="closeCartModal()">Fermer</button>
     </div>

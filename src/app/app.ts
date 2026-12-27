@@ -1,5 +1,5 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, OnDestroy, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import * as XLSX from 'xlsx';
 import emailjs from '@emailjs/browser';
 import Swal from 'sweetalert2';
@@ -16,6 +16,7 @@ interface Product {
   price: number;
   imageUrl: string;
   images?: string[];
+  promoImage?: string; // PNG sans fond pour le slider
 }
 
 interface CartItem extends Product {
@@ -29,6 +30,21 @@ const EMAILJS_TEMPLATE_ID = 'template_fha1hmp';
 const SHOP_EMAIL = 'wajdigabsi003@gmail.com';
 const PRODUCTS_SHEET_URL =
   'https://docs.google.com/spreadsheets/d/1dXgA_XnsOsSxMbgiE7YaptZILFLBTarYfEX3LUnJ5hY/edit?usp=drive_link';
+
+// Valeurs utilisées si l'onglet "config" du Google Sheet est absent ou vide
+const DEFAULT_CONFIG = {
+  telephone: '21694276592',
+  whatsapp: '21694276592',
+  frais_livraison: 8,
+  email: SHOP_EMAIL,
+  adresse: 'Aouina-Ariana,Tunisie'
+};
+
+const NO_IMAGE =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#eef1f5"/><text x="200" y="208" text-anchor="middle" font-family="sans-serif" font-size="24" fill="#64748b">Photo indisponible</text></svg>'
+  );
 
 @Component({
   selector: 'app-root',
@@ -67,6 +83,8 @@ export class App implements OnInit, OnDestroy {
     'power bank'
   ];
 
+  protected readonly config = signal(DEFAULT_CONFIG);
+  protected readonly noImage = NO_IMAGE;
   protected readonly products = signal<Product[]>(defaultProducts);
   protected readonly cart = signal<CartItem[]>([]);
   protected readonly showCartModal = signal(false);
@@ -135,33 +153,13 @@ export class App implements OnInit, OnDestroy {
       .filter((product) => ((product.images && product.images.length) || product.imageUrl))
       .slice(0, 2);
   });
-  protected readonly heroSections = computed(() => {
+  // Les 5 articles du slider : les smartphones d'abord
+  protected readonly heroSlides = computed(() => {
     const source = this.filteredProducts().length ? this.filteredProducts() : this.products();
-    const visualProducts = source.filter(
-      (product) => this.productImages(product).length > 0 || Boolean(product.imageUrl)
-    );
-    const smartphoneProducts = visualProducts.filter((product) => this.isSmartphoneProduct(product));
-    const accessoryProducts = visualProducts.filter((product) => this.isAccessoryProduct(product));
-    const remainingProducts = visualProducts.filter(
-      (product) =>
-        !smartphoneProducts.some((item) => item.id === product.id) &&
-        !accessoryProducts.some((item) => item.id === product.id)
-    );
-
-    return [
-      {
-        key: 'smartphones',
-        title: 'Smartphones',
-        subtitle: 'Selection mobile',
-        products: smartphoneProducts
-      },
-      {
-        key: 'accessories',
-        title: 'Accessoires',
-        subtitle: 'Selection accessoires',
-        products: accessoryProducts.length ? accessoryProducts : remainingProducts
-      }
-    ].filter((section) => section.products.length);
+    return source
+      .filter((product) => this.productImages(product).length > 0)
+      .sort((a, b) => Number(this.isAccessoryProduct(a)) - Number(this.isAccessoryProduct(b)))
+      .slice(0, 5);
   });
   protected readonly availableSubcategories = computed(() =>
     this.uniqueValuesFromProducts(this.productsForFacet('subcategory'), 'subcategory')
@@ -212,7 +210,7 @@ export class App implements OnInit, OnDestroy {
   );
 
   protected readonly cartTotal = computed(() =>
-    this.cart().reduce((total, item) => total + item.price * item.quantity, 0) + 8
+    this.cart().reduce((total, item) => total + item.price * item.quantity, 0) + this.config().frais_livraison
   );
 
   protected readonly cartSubtotal = computed(() =>
@@ -237,7 +235,7 @@ export class App implements OnInit, OnDestroy {
       return;
     }
 
-    window.open(`mailto:${SHOP_EMAIL}`, '_self');
+    window.open(`mailto:${this.config().email}`, '_self');
     this.closeNavbar();
   }
 
@@ -398,11 +396,105 @@ export class App implements OnInit, OnDestroy {
     return `Bonjour,%0AJ'aimerais commander :%0A${lines.join('%0A')}%0A%0ANom : ${this.customerName().trim()}%0AAdresse : ${this.customerAddress().trim()}%0ATelephone : ${this.customerPhone().trim()}%0AEmail : ${this.customerEmail().trim()}%0A%0ATotal : ${this.cartTotal()} TND`;
   }
 
+  // Photos du slider dont le fond clair a été retiré (adresse d'origine -> PNG)
+  protected readonly cutouts = signal<Record<string, string>>({});
+  private readonly processedImages = new Set<string>();
+
+  constructor() {
+    effect(() => {
+      if (!this.isBrowser) {
+        return;
+      }
+
+      for (const product of this.heroSlides()) {
+        const url = product.promoImage || product.imageUrl;
+        if (url && !this.processedImages.has(url)) {
+          this.processedImages.add(url);
+          void this.removeLightBackground(url);
+        }
+      }
+    });
+  }
+
+  private loadImage(src: string) {
+    return new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  private async removeLightBackground(url: string) {
+    try {
+      // Si le site d'origine bloque la lecture de l'image, on passe par le relais weserv.nl
+      const img = await this.loadImage(url).catch(() =>
+        this.loadImage(`https://images.weserv.nl/?url=${encodeURIComponent(url)}`)
+      );
+      const scale = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const width = Math.round(img.naturalWidth * scale);
+      const height = Math.round(img.naturalHeight * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        return;
+      }
+
+      context.drawImage(img, 0, 0, width, height);
+      const image = context.getImageData(0, 0, width, height);
+      const data = image.data;
+      // Gris ou blanc neutre, au moins aussi clair que "min"
+      const isNeutral = (p: number, min: number) => {
+        const [r, g, b, alpha] = data.subarray(p * 4, p * 4 + 4);
+        return alpha > 0 && Math.min(r, g, b) >= min && Math.max(r, g, b) - Math.min(r, g, b) <= 16;
+      };
+
+      const border: number[] = [];
+      for (let x = 0; x < width; x++) border.push(x, (height - 1) * width + x);
+      for (let y = 0; y < height; y++) border.push(y * width, y * width + width - 1);
+      const share = (test: (p: number) => boolean) => border.filter(test).length / border.length;
+
+      // Faux fond transparent : un damier blanc et gris dessiné dans l'image
+      const white = share((p) => isNeutral(p, 245));
+      const grey = share((p) => isNeutral(p, 185) && !isNeutral(p, 238));
+      const threshold = white > 0.25 && grey > 0.25 ? 185 : 238;
+      const isLight = (p: number) => isNeutral(p, threshold);
+
+      // On ne traite que les photos dont le tour est presque entièrement clair
+      if (share(isLight) < 0.9) {
+        return;
+      }
+
+      // Efface le blanc relié aux bords, sans toucher au blanc à l'intérieur du produit
+      const stack = border;
+      while (stack.length) {
+        const p = stack.pop()!;
+        if (!isLight(p)) continue;
+        data[p * 4 + 3] = 0;
+        const x = p % width;
+        if (x > 0) stack.push(p - 1);
+        if (x < width - 1) stack.push(p + 1);
+        if (p >= width) stack.push(p - width);
+        if (p < width * (height - 1)) stack.push(p + width);
+      }
+
+      context.putImageData(image, 0, 0);
+      const result = canvas.toDataURL('image/png');
+      this.cutouts.update((all) => ({ ...all, [url]: result }));
+    } catch (error) {
+      console.warn('Fond non retire pour cette image :', url, error);
+    }
+  }
+
   public async ngOnInit() {
     if (this.isBrowser) {
       emailjs.init(EMAILJS_PUBLIC_KEY);
     }
 
+    void this.loadConfig();
     await this.loadProductsFromSheet();
     this.startSliderAutoplay();
   }
@@ -411,6 +503,55 @@ export class App implements OnInit, OnDestroy {
     if (this.sliderIntervalId) {
       clearInterval(this.sliderIntervalId);
       this.sliderIntervalId = null;
+    }
+  }
+
+  private async loadConfig() {
+    try {
+      const id = PRODUCTS_SHEET_URL.match(/\/d\/([^/]+)/)?.[1];
+      const response = await fetch(
+        `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=config&headers=1`,
+        { cache: 'no-store' }
+      );
+      if (!response.ok) {
+        return;
+      }
+
+      const workbook = XLSX.read(await response.text(), { type: 'string', raw: true });
+      const [row = {}] = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+        workbook.Sheets[workbook.SheetNames[0]],
+        { defval: '' }
+      );
+      const text = (key: string) => String(row[key] ?? '').trim();
+      const phone = (key: 'telephone' | 'whatsapp') => {
+        const digits = text(key).replace(/\D/g, '');
+        if (!digits) {
+          return DEFAULT_CONFIG[key];
+        }
+        return digits.length === 8 ? `216${digits}` : digits;
+      };
+      const fee = text('frais_livraison') ? Number(text('frais_livraison').replace(',', '.')) : NaN;
+
+      this.config.set({
+        telephone: phone('telephone'),
+        whatsapp: phone('whatsapp'),
+        frais_livraison: Number.isFinite(fee) ? fee : DEFAULT_CONFIG.frais_livraison,
+        email: text('email') || DEFAULT_CONFIG.email,
+        adresse: text('adresse') || DEFAULT_CONFIG.adresse
+      });
+    } catch (error) {
+      console.error('Configuration non chargee, valeurs par defaut utilisees:', error);
+    }
+  }
+
+  protected displayPhone() {
+    return this.config().telephone.replace(/^216/, '').replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3');
+  }
+
+  protected useNoImage(event: Event) {
+    const img = event.target as HTMLImageElement;
+    if (img.src !== NO_IMAGE) {
+      img.src = NO_IMAGE;
     }
   }
 
@@ -482,7 +623,8 @@ export class App implements OnInit, OnDestroy {
           description,
           price,
           imageUrl: images[0] || '',
-          images
+          images,
+          promoImage: this.normalizeImageUrl(String(row['image_slider'] ?? ''))
         } as Product;
       });
 
@@ -799,9 +941,7 @@ export class App implements OnInit, OnDestroy {
         this.nextSliderImage(product);
       }
 
-      for (const section of this.heroSections()) {
-        this.nextHeroSectionProduct(section.key, section.products);
-      }
+      this.nextHeroSectionProduct('main', this.heroSlides());
     }, 4000);
   }
 
@@ -893,7 +1033,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   whatsappLink(): string {
-    const phone = '21652819726';
+    const phone = this.config().whatsapp;
     return `https://wa.me/${phone}?text=${this.generateOrderMessage()}`;
   }
 
@@ -909,7 +1049,7 @@ export class App implements OnInit, OnDestroy {
     const subject = 'Commande Bilel WordStore';
     const message = `Bonjour,\n\nJe souhaite commander :\n\n${body}\n\nNom : ${this.customerName().trim() || 'Non fourni'}\nAdresse : ${this.customerAddress().trim() || 'Non fournie'}\nTelephone : ${this.customerPhone().trim() || 'Non fourni'}\nEmail : ${this.customerEmail().trim() || 'Non fourni'}\n\nTotal: ${total} TND\n\nMerci.`;
 
-    return `mailto:${SHOP_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+    return `mailto:${this.config().email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
   }
 
   protected async sendOrderEmail() {
@@ -935,7 +1075,7 @@ export class App implements OnInit, OnDestroy {
     const orderMessage = `Nouvelle commande depuis le site\n\nProduits:\n${orderDetails || 'Panier vide'}\n\nNom: ${customerName}\nAdresse: ${customerAddress}\nTelephone: ${customerPhone}\nEmail: ${customerEmail}\nTotal: ${this.cartTotal()} TND`;
 
     const templateParams = {
-      to_email: SHOP_EMAIL,
+      to_email: this.config().email,
       customer_name: customerName,
       customer_address: customerAddress,
       customer_email: customerEmail,
@@ -978,7 +1118,7 @@ export class App implements OnInit, OnDestroy {
   protected readonly customerCity = signal('');
 
 protected whatsappOrderLink(): string {
-  const phone = '21694276592';
+  const phone = this.config().whatsapp;
   const dt = (value: number) => `${value.toLocaleString('fr-FR').replace(/\s/g, ' ')} DT`;
   const email = this.customerEmail().trim();
 
@@ -1000,7 +1140,7 @@ protected whatsappOrderLink(): string {
     ),
     '',
     `Sous-total : ${dt(this.cartSubtotal())}`,
-    `Livraison : ${dt(8)}`,
+    `Livraison : ${dt(this.config().frais_livraison)}`,
     `Total : ${dt(this.cartTotal())}`,
     '',
     'Merci de confirmer ma commande.'
