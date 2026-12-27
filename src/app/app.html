@@ -12,7 +12,7 @@
       <div class="brand">
         <div class="brand-logo">BW</div>
         <div>
-          <span class="brand-name">Bilel WordStore</span>
+          <span class="brand-name">TEC MOVA</span>
           <span class="brand-tag">Catalogue mobile nouvelle generation</span>
         </div>
       </div>
@@ -77,9 +77,9 @@
   <main class="page-shell">
     <header class="header-shell">
       <div class="header-topbar">
-        <a class="header-brand" href="#" (click)="$event.preventDefault()">
+        <a class="header-brand" href="#" (click)="$event.preventDefault()" (click)="goHome($event)">
           <span class="header-brand-badge">
-            <span class="brand-full">Bilel WordStore</span>
+            <span class="brand-full">TEC MOVA</span>
             <span class="brand-mobile">B W S</span>
           </span>
         </a>
@@ -94,14 +94,14 @@
         </label>
 
         <div class="header-contact-inline" aria-label="Coordonnees">
-          <a class="header-contact-item" href="tel:+21694276592" aria-label="Telephone 94 276 592">
+          <a class="header-contact-item" href="tel:+21694276592" aria-label="Telephone98 104 789">
             <span class="header-contact-icon phone-icon" aria-hidden="true"></span>
-            <span>94 276 592</span>
+            <span>98 104 789</span>
           </a>
 
-          <span class="header-contact-item header-contact-text" aria-label="Adresse Gabes Tunisie">
+          <span class="header-contact-item header-contact-text" aria-label="Adresse Aouina-Ariana,Tunisie">
             <span class="header-contact-icon location-icon" aria-hidden="true"></span>
-            <span>Gabes, Tunisie</span>
+            <span>Aouina-Ariana,Tunisie</span>
           </span>
         </div>
 
@@ -118,7 +118,7 @@
 
           <a
             class="header-icon-link"
-            href="https://www.instagram.com/bilel_wordstore/"
+            href="https://www.instagram.com/Tec_mova/"
             target="_blank"
             rel="noreferrer"
             aria-label="Instagram"
@@ -304,7 +304,7 @@
               <span class="product-price">{{ product.price }} TND</span>
 
               <button class="button primary" type="button" (click)="addToCart(product); $event.stopPropagation()">
-                Ajouter
+                Acheter
               </button>
             </div>
           </article>

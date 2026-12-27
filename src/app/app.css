@@ -1708,4 +1708,32 @@ body.modal-open {
     backdrop-filter: blur(12px);
     border-top: 1px solid #e2e8f0;
   }
+
+
 }
+  /* Cartes adaptées au nombre d'articles */
+.products {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.products > .product-card {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+@media (max-width: 720px) {
+  .products {
+    gap: 12px;
+  }
+
+  .products > .product-card {
+    flex: 0 1 calc(50% - 6px);
+  }
+}
+@media (max-width: 980px) {
+  .header-brand { display: inline-flex; }
+}
+

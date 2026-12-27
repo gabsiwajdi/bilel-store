@@ -271,6 +271,7 @@ export class App implements OnInit, OnDestroy {
     this.customerAddress.set('');
     this.customerPhone.set('');
     this.customerEmail.set('');
+    this.customerCity.set('');
   }
 
   protected toggleNavbar() {
@@ -289,6 +290,20 @@ export class App implements OnInit, OnDestroy {
     this.filterPriceMin.set('');
     this.filterPriceMax.set('');
   }
+
+  protected goHome(event: Event) {
+  event.preventDefault(); // évite le rechargement de la page
+
+  this.resetFilters();          // catégorie, sous-catégorie, marque, état, prix
+  this.filterName.set('');      // texte recherché
+  this.filterId.set('');
+  this.filterType.set('');
+  this.filterDescription.set('');
+  this.categoryPages.set({});   // retour à la page 1 de chaque catégorie
+  this.closeNavbar();           // ferme le panneau de recherche
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
   protected selectCategory(category: string) {
     if (this.filterCategory() === category) {
@@ -959,4 +974,38 @@ export class App implements OnInit, OnDestroy {
       });
     }
   }
+  protected readonly showOrderChoice = signal(false);
+  protected readonly customerCity = signal('');
+
+protected whatsappOrderLink(): string {
+  const phone = '21694276592';
+  const dt = (value: number) => `${value.toLocaleString('fr-FR').replace(/\s/g, ' ')} DT`;
+  const email = this.customerEmail().trim();
+
+  const message = [
+    'Bonjour, je souhaite passer une commande.',
+    '',
+    'Informations client :',
+    '',
+    `* Nom : ${this.customerName().trim()}`,
+    `* Téléphone : ${this.customerPhone().trim() || 'Non fourni'}`,
+    `* Ville : ${this.customerCity().trim() || 'Non fournie'}`,
+    `* Adresse : ${this.customerAddress().trim()}`,
+    ...(email ? [`* Email : ${email}`] : []),
+    '',
+    'Produits :',
+    '',
+    ...this.cart().map(
+      (item) => `* ${item.name} × ${item.quantity} : ${dt(item.price * item.quantity)}`
+    ),
+    '',
+    `Sous-total : ${dt(this.cartSubtotal())}`,
+    `Livraison : ${dt(8)}`,
+    `Total : ${dt(this.cartTotal())}`,
+    '',
+    'Merci de confirmer ma commande.'
+  ].join('\n');
+
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
 }
