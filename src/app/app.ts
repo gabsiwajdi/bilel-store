@@ -111,6 +111,9 @@ export class App implements OnInit, OnDestroy {
       .filter((p) => p.id !== current.id && p.category === current.category)
       .slice(0, 4);
   });
+  protected emailInvalid() {
+    return !!this.customerEmail().trim() && !this.isEmailValid(this.customerEmail());
+  }
   protected encodeText(value: string) {
     return encodeURIComponent(value);
   }
@@ -260,7 +263,9 @@ export class App implements OnInit, OnDestroy {
   protected readonly isOrderContactValid = computed(() =>
     this.customerName().trim().length > 1 &&
     this.customerAddress().trim().length > 3 &&
-    (this.isPhoneValid(this.customerPhone()) || this.isEmailValid(this.customerEmail()))
+    this.customerCity().trim().length > 1 &&
+    this.isPhoneValid(this.customerPhone()) &&
+    this.isEmailValid(this.customerEmail())
   );
 
   protected readonly instagramLink = signal('https://instagram.com/votre_boutique');
@@ -948,7 +953,7 @@ export class App implements OnInit, OnDestroy {
       return true;
     }
 
-    this.orderError.set('Merci de saisir votre nom, votre adresse, puis un telephone ou un email valide.');
+    this.orderError.set('Merci de saisir votre nom, adresse, ville de livraison, telephone et un email valide.');
 
     return false;
   }
@@ -1128,7 +1133,7 @@ export class App implements OnInit, OnDestroy {
     const hasValidPhone = this.isPhoneValid(this.customerPhone());
     const hasValidEmail = this.isEmailValid(this.customerEmail());
     const customerName = this.customerName().trim() || 'Client';
-    const customerAddress = this.customerAddress().trim() || 'Non fournie';
+    const customerAddress = `${this.customerAddress().trim()}, ${this.customerCity().trim()}`;
     const customerPhone = hasValidPhone ? this.customerPhone().trim() : 'Non fourni';
     const customerEmail = hasValidEmail ? this.customerEmail().trim() : 'Non fourni';
     const orderMessage = `Nouvelle commande depuis le site\n\nProduits:\n${orderDetails || 'Panier vide'}\n\nNom: ${customerName}\nAdresse: ${customerAddress}\nTelephone: ${customerPhone}\nEmail: ${customerEmail}\nTotal: ${this.cartTotal()} TND`;

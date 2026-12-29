@@ -10,7 +10,7 @@
   <aside class="sidebar" [class.open]="toggleNav">
     <div class="sidebar-top">
       <div class="brand">
-        <div class="brand-logo">TM</div>
+        <div class="brand-logo">BW</div>
         <div>
           <span class="brand-name">TEC MOVA</span>
           <span class="brand-tag">Catalogue mobile nouvelle generation</span>
@@ -199,6 +199,7 @@
       >
         <div class="section-heading">
           <div>
+            <span class="section-kicker">Selection smartphones</span>
             <h2>{{ group.category }}</h2>
           </div>
           <!-- <span class="section-count">{{ group.totalItems }} produit(s)</span> -->
@@ -365,14 +366,20 @@
             <label for="customerPhone">Telephone</label>
             <input id="customerPhone" type="tel" autocomplete="tel" [value]="customerPhone()" (input)="customerPhone.set($any($event.target).value)" />
           </div>
+           <div class="order-contact-field wide">
+            <label for="customerEmail">Email</label>
+            <input id="customerEmail" type="email" autocomplete="email" [value]="customerEmail()" (input)="customerEmail.set($any($event.target).value)" />
+            <small class="order-error" *ngIf="emailInvalid()">Saisissez un email valide, par exemple nom@exemple.com</small>
+          </div>
           <div class="order-contact-field wide">
             <label for="customerAddress">Adresse</label>
             <input id="customerAddress" type="text" autocomplete="street-address" [value]="customerAddress()" (input)="customerAddress.set($any($event.target).value)" />
           </div>
           <div class="order-contact-field wide">
-            <label for="customerEmail">Email (ou telephone)</label>
-            <input id="customerEmail" type="email" autocomplete="email" [value]="customerEmail()" (input)="customerEmail.set($any($event.target).value)" />
+            <label for="customerCity">Ville de livraison</label>
+            <input id="customerCity" type="text" autocomplete="address-level2" [value]="customerCity()" (input)="customerCity.set($any($event.target).value)" />
           </div>
+         
             </div>
           </div>
         </div>
@@ -384,7 +391,7 @@
             <div><dt>Frais de livraison :</dt><dd>{{ config().frais_livraison }} TND</dd></div>
             <div class="cart-recap-total"><dt>Total :</dt><dd>{{ cartTotal() }} TND</dd></div>
           </dl>
-          <p class="note" *ngIf="!isOrderContactValid()">Pour commander, saisissez votre nom, votre adresse et un telephone ou un email valide.</p>
+          <p class="note" *ngIf="!isOrderContactValid()">Pour commander, saisissez votre nom, adresse, ville de livraison, telephone et un email valide.</p>
           <p class="order-error" role="alert" *ngIf="orderError()">{{ orderError() }}</p>
           <div class="order-actions">
             <button class="button primary" type="button" [disabled]="!isOrderContactValid() || sending()" (click)="sendOrderEmail()">{{ sending() ? 'Envoi en cours...' : 'Envoyer la commande' }}</button>
