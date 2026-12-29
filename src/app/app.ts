@@ -1,8 +1,7 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, OnDestroy, OnInit, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import * as XLSX from 'xlsx';
 import emailjs from '@emailjs/browser';
-import Swal from 'sweetalert2';
 
 interface Product {
   id: number;
@@ -51,7 +50,7 @@ const NO_IMAGE =
   standalone: true,
   imports: [CommonModule],
   templateUrl: './app.html',
-  styleUrls: ['./app.css']
+  styleUrls: ['./app.css', './app.css']
 })
 export class App implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
@@ -87,7 +86,44 @@ export class App implements OnInit, OnDestroy {
   protected readonly noImage = NO_IMAGE;
   protected readonly products = signal<Product[]>(defaultProducts);
   protected readonly cart = signal<CartItem[]>([]);
-  protected readonly showCartModal = signal(false);
+  protected readonly page = signal<'home' | 'product' | 'cart' | 'confirmation'>('home');
+  private readonly productId = signal<number | null>(null);
+  private readonly pickedImage = signal('');
+  protected readonly productsLoaded = signal(false);
+  protected readonly orderError = signal('');
+  protected readonly sending = signal(false);
+  private homeScroll = 0;
+  private depth = 0;
+  protected readonly selectedProduct = computed(
+    () => this.products().find((p) => p.id === this.productId()) ?? null
+  );
+  private readonly brokenImages = signal<string[]>([]);
+  protected readonly gallery = computed(() => {
+    const product = this.selectedProduct();
+    return product ? this.productImages(product).filter((img) => !this.brokenImages().includes(img)) : [];
+  });
+  protected readonly similarProducts = computed(() => {
+    const current = this.selectedProduct();
+    if (!current) return [];
+    return this.products()
+      .filter((p) => p.id !== current.id && p.category === current.category)
+      .slice(0, 4);
+  });
+  protected encodeText(value: string) {
+    return encodeURIComponent(value);
+  }
+  // Smartphone d'abord, puis les autres categories par ordre alphabetique
+  private compareCategories(a: string, b: string) {
+    const rank = (name: string) => (name.toLowerCase().startsWith('smartphone') ? 0 : 1);
+    return rank(a) - rank(b) || a.localeCompare(b, 'fr', { sensitivity: 'base' });
+  }
+  protected hideImage(url: string) {
+    this.brokenImages.update((list) => [...list, url]);
+  }
+  protected readonly selectedImage = computed(() => {
+    const images = this.gallery();
+    return images.includes(this.pickedImage()) ? this.pickedImage() : images[0] || NO_IMAGE;
+  });
   protected readonly customerName = signal('');
   protected readonly customerAddress = signal('');
   protected readonly customerPhone = signal('');
@@ -108,6 +144,7 @@ export class App implements OnInit, OnDestroy {
 
   protected readonly availableCategories = computed(() =>
     this.uniqueValuesFromProducts(this.productsForFacet('category'), 'category')
+      .sort((a, b) => this.compareCategories(a, b))
   );
   protected readonly categoryCards = computed(() =>
     this.availableCategories().map((category) => {
@@ -145,7 +182,7 @@ export class App implements OnInit, OnDestroy {
           products: products.slice(start, start + this.pageSize)
         };
       })
-      .sort((a, b) => a.category.localeCompare(b.category, 'fr', { sensitivity: 'base' }));
+      .sort((a, b) => this.compareCategories(a.category, b.category));
   });
   protected readonly featuredProducts = computed(() => {
     const source = this.filteredProducts().length ? this.filteredProducts() : this.products();
@@ -225,8 +262,6 @@ export class App implements OnInit, OnDestroy {
 
   protected readonly instagramLink = signal('https://instagram.com/votre_boutique');
   protected toggleNav = false;
-  selectedProduct: Product | null = null;
-  selectedImage: string | null = null;
 
   openEmail(event: Event) {
     event.preventDefault();
@@ -240,27 +275,50 @@ export class App implements OnInit, OnDestroy {
   }
 
   openProduct(product: Product) {
-    this.selectedProduct = product;
-    this.syncBodyModalState();
-
-    const validImages = (product.images || []).filter((img) => img && img.trim() !== '');
-    this.selectedImage = validImages.length > 0 ? validImages[0] : null;
+    this.navigate(`#/produit/${product.id}`);
   }
 
   changeImage(img: string) {
-    if (!img || img.trim() === '') {
-      return;
-    }
-
-    this.selectedImage = img;
+    this.pickedImage.set(img);
   }
 
-  closeModal(event?: Event) {
-    event?.preventDefault();
-    event?.stopPropagation();
-    this.selectedProduct = null;
-    this.selectedImage = null;
-    this.syncBodyModalState();
+  private navigate(hash: string) {
+    this.closeNavbar();
+    if (this.isBrowser && window.location.hash !== hash) {
+      window.location.hash = hash;
+    }
+  }
+
+  protected goBack() {
+    if (!this.isBrowser) return;
+    if (this.depth > 0) {
+      window.history.back();
+    } else {
+      window.location.replace('#/');
+    }
+  }
+
+  // Chaque page a son adresse : le bouton Retour du telephone fonctionne
+  @HostListener('window:hashchange')
+  protected onHashChange() {
+    if (window.history.state?.depth === undefined) {
+      window.history.replaceState({ depth: this.depth + 1 }, '');
+    }
+    this.depth = window.history.state.depth;
+    this.readRoute();
+  }
+
+  private readRoute() {
+    if (this.page() === 'home') this.homeScroll = window.scrollY;
+    const [, name, id] = window.location.hash.split('/');
+    this.page.set(
+      name === 'produit' ? 'product' : name === 'panier' ? 'cart' : name === 'confirmation' ? 'confirmation' : 'home'
+    );
+    this.productId.set(name === 'produit' ? Number(id) : null);
+    this.pickedImage.set('');
+    this.orderError.set('');
+    const top = this.page() === 'home' ? this.homeScroll : 0;
+    setTimeout(() => window.scrollTo(0, top));
   }
 
   clearCart() {
@@ -299,6 +357,8 @@ export class App implements OnInit, OnDestroy {
   this.filterDescription.set('');
   this.categoryPages.set({});   // retour à la page 1 de chaque catégorie
   this.closeNavbar();           // ferme le panneau de recherche
+  this.homeScroll = 0;
+  this.navigate('#/');
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -346,12 +406,12 @@ export class App implements OnInit, OnDestroy {
     if (existing) {
       existing.quantity += 1;
       this.cart.update((items) => [...items]);
-      this.openCartModal();
+      this.openCart();
       return;
     }
 
     this.cart.update((items) => [...items, { ...product, quantity: 1 }]);
-    this.openCartModal();
+    this.openCart();
   }
 
   protected removeFromCart(itemId: number) {
@@ -370,17 +430,10 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
-  protected openCartModal(event?: Event) {
+  protected openCart(event?: Event) {
     event?.preventDefault();
     event?.stopPropagation();
-    this.closeNavbar();
-    this.showCartModal.set(true);
-    this.syncBodyModalState();
-  }
-
-  protected closeCartModal() {
-    this.showCartModal.set(false);
-    this.syncBodyModalState();
+    this.navigate('#/panier');
   }
 
   protected buildOrderText() {
@@ -401,6 +454,21 @@ export class App implements OnInit, OnDestroy {
   private readonly processedImages = new Set<string>();
 
   constructor() {
+    if (this.isBrowser) {
+      // Le panier survit au rechargement de la page
+      try {
+        this.cart.set(JSON.parse(localStorage.getItem('panier') || '[]'));
+      } catch {}
+      window.history.scrollRestoration = 'manual';
+      this.readRoute();
+      effect(() => {
+        const items = JSON.stringify(this.cart());
+        try {
+          localStorage.setItem('panier', items);
+        } catch {}
+      });
+    }
+
     effect(() => {
       if (!this.isBrowser) {
         return;
@@ -496,6 +564,7 @@ export class App implements OnInit, OnDestroy {
 
     void this.loadConfig();
     await this.loadProductsFromSheet();
+    this.productsLoaded.set(true);
     this.startSliderAutoplay();
   }
 
@@ -874,13 +943,7 @@ export class App implements OnInit, OnDestroy {
       return true;
     }
 
-    if (this.isBrowser) {
-      void Swal.fire({
-        icon: 'warning',
-        title: 'Informations manquantes',
-        text: 'Merci de saisir votre nom, votre adresse, puis un numero de telephone valide ou une adresse email valide pour confirmer la commande.'
-      });
-    }
+    this.orderError.set('Merci de saisir votre nom, votre adresse, puis un telephone ou un email valide.');
 
     return false;
   }
@@ -891,15 +954,6 @@ export class App implements OnInit, OnDestroy {
 
   private isEmailValid(value: string) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-  }
-
-  private syncBodyModalState() {
-    if (!this.isBrowser) {
-      return;
-    }
-
-    const hasOpenModal = Boolean(this.selectedProduct) || this.showCartModal();
-    document.body.classList.toggle('modal-open', hasOpenModal);
   }
 
   private matchesFilters(product: Product, excludedField?: keyof Product) {
@@ -1053,7 +1107,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   protected async sendOrderEmail() {
-    if (!this.isBrowser) {
+    if (!this.isBrowser || this.sending()) {
       return;
     }
 
@@ -1096,22 +1150,17 @@ export class App implements OnInit, OnDestroy {
       total: `${this.cartTotal()} TND`
     };
 
+    this.sending.set(true);
+    this.orderError.set('');
     try {
       await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams);
-      void Swal.fire({
-        icon: 'success',
-        title: 'Commande envoyee',
-        text: 'Votre commande a ete envoyee avec succes.'
-      });
       this.clearCart();
-      this.closeCartModal();
+      window.location.replace('#/confirmation');
     } catch (error) {
       console.error('Erreur lors de l envoi de l email:', error);
-      void Swal.fire({
-        icon: 'error',
-        title: 'Echec de l envoi',
-        text: 'Erreur lors de l envoi. Verifiez votre template EmailJS puis reessayez.'
-      });
+      this.orderError.set('La commande n a pas pu etre envoyee. Reessayez ou commandez par WhatsApp.');
+    } finally {
+      this.sending.set(false);
     }
   }
   protected readonly showOrderChoice = signal(false);

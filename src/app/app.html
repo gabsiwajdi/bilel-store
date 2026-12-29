@@ -1,4 +1,4 @@
-<div class="app-layout">
+<div class="app-layout" [style.display]="page() === 'home' ? null : 'none'">
   <button
     class="sidebar-backdrop"
     type="button"
@@ -10,7 +10,7 @@
   <aside class="sidebar" [class.open]="toggleNav">
     <div class="sidebar-top">
       <div class="brand">
-        <div class="brand-logo">BW</div>
+        <div class="brand-logo">TM</div>
         <div>
           <span class="brand-name">TEC MOVA</span>
           <span class="brand-tag">Catalogue mobile nouvelle generation</span>
@@ -136,7 +136,7 @@
             <span class="topbar-icon fb-icon"></span>
           </a>
 
-          <button class="cart-btn" type="button" (click)="openCartModal($event)">
+          <button class="cart-btn" type="button" (click)="openCart($event)">
             Panier {{ cartCount() }}
           </button>
         </div>
@@ -199,7 +199,6 @@
       >
         <div class="section-heading">
           <div>
-            <span class="section-kicker">Selection smartphones</span>
             <h2>{{ group.category }}</h2>
           </div>
           <!-- <span class="section-count">{{ group.totalItems }} produit(s)</span> -->
@@ -273,127 +272,133 @@
   </main>
 </div>
 
-<div class="modal-overlay" *ngIf="selectedProduct" (click)="closeModal($event)">
-  <div class="modal-content" (click)="$event.stopPropagation()">
-    <button class="close-btn" type="button" (click)="closeModal($event)">X</button>
-
-    <div class="main-image-container">
-      <img *ngIf="selectedImage" [src]="selectedImage" class="main-image" [alt]="selectedProduct.name" crossorigin="anonymous" />
+<main class="page" *ngIf="page() !== 'home'">
+  <header class="page-bar">
+    <div class="page-wrap">
+      <button type="button" (click)="goBack()">‹ Retour</button>
+      <a href="#/" class="page-brand">TEC MOVA</a>
+      <button type="button" (click)="openCart()">Panier <span class="badge">{{ cartCount() }}</span></button>
     </div>
+  </header>
 
-    <div class="thumbnails" *ngIf="selectedProduct?.images?.length">
-      <img
-        *ngFor="let img of selectedProduct.images"
-        [src]="img"
-        (click)="changeImage(img)"
-        [class.active]="img === selectedImage"
-        [alt]="selectedProduct.name"
-        crossorigin="anonymous"
-      />
-    </div>
-
-    <h2>{{ selectedProduct.name }}</h2>
-    <p><strong>Marque:</strong> {{ selectedProduct.brand }}</p>
-    <p><strong>Type:</strong> {{ selectedProduct.type }}</p>
-    <p><strong>Categorie:</strong> {{ selectedProduct.category }}</p>
-    <p><strong>Description:</strong> {{ selectedProduct.description }}</p>
-
-    <h3 class="price">{{ selectedProduct.price }} TND</h3>
-
-    <button class="button primary" type="button" (click)="addToCart(selectedProduct)">Ajouter au panier</button>
-  </div>
-</div>
-
-<div class="cart-modal-overlay" *ngIf="showCartModal()" (click)="closeCartModal()">
-  <div class="cart-modal" (click)="$event.stopPropagation()">
-    <div class="cart-modal-header">
-      <h2>Panier</h2>
-      <button class="close-button" type="button" (click)="closeCartModal()">X</button>
-    </div>
-
-    <div class="cart-body">
-      <div class="cart-list" *ngIf="cart().length > 0; else emptyCart">
-        <div class="cart-item" *ngFor="let item of cart()">
-          <div>
-            <p><strong>{{ item.name }}</strong> ({{ item.quantity }}) - {{ item.price }} TND</p>
+  <div class="page-wrap">
+    <ng-container *ngIf="page() === 'product'">
+      <ng-container *ngIf="selectedProduct() as p; else noProduct">
+        <article class="detail">
+          <div class="panel gallery">
+            <img class="detail-photo" [src]="selectedImage()" [alt]="p.name" (error)="hideImage(selectedImage())" />
+            <div class="detail-thumbs" *ngIf="gallery().length > 1">
+              <button type="button" *ngFor="let img of gallery(); let n = index" [class.active]="img === selectedImage()" [attr.aria-label]="'Photo ' + (n + 1)" (click)="changeImage(img)">
+                <img [src]="img" alt="" (error)="hideImage(img)" />
+              </button>
+            </div>
           </div>
-          <div class="cart-controls">
-            <button class="small" type="button" (click)="changeQuantity(item.id, -1)">-</button>
-            <span>{{ item.quantity }}</span>
-            <button class="small" type="button" (click)="changeQuantity(item.id, 1)">+</button>
-            <button class="clear-cart-btn" type="button" (click)="removeFromCart(item.id)">X</button>
-          </div>
-        </div>
-      </div>
 
-      <ng-template #emptyCart>
-        <p class="empty-message">Panier vide</p>
+          <div class="panel detail-info">
+            <h1>{{ p.name }}</h1>
+            <p class="detail-price">{{ p.price }} TND</p>
+            <p>{{ p.description }}</p>
+            <dl class="specs">
+              <div><dt>Marque</dt><dd>{{ p.brand }}</dd></div>
+              <div><dt>Etat</dt><dd>{{ p.etat }}</dd></div>
+              <div><dt>Type</dt><dd>{{ p.type }}</dd></div>
+              <div><dt>Categorie</dt><dd>{{ p.category }}</dd></div>
+            </dl>
+            <p class="note">Livraison : {{ config().frais_livraison }} TND · Une question ? Appelez le {{ displayPhone() }}</p>
+            <div class="detail-buy">
+              <button class="button primary" type="button" (click)="addToCart(p)">Ajouter au panier</button>
+              <a class="button secondary" [href]="'https://wa.me/' + config().whatsapp + '?text=' + encodeText('Bonjour, je suis interesse par ' + p.name)" target="_blank" rel="noopener">Demander sur WhatsApp</a>
+            </div>
+          </div>
+        </article>
+
+        <section *ngIf="similarProducts().length">
+          <h2>Produits similaires</h2>
+          <div class="similar">
+            <button class="panel" type="button" *ngFor="let s of similarProducts()" (click)="openProduct(s)">
+              <img [src]="s.imageUrl || noImage" [alt]="s.name" loading="lazy" (error)="useNoImage($event)" />
+              <span>{{ s.name }}</span>
+              <strong>{{ s.price }} TND</strong>
+            </button>
+          </div>
+        </section>
+      </ng-container>
+      <ng-template #noProduct>
+        <p class="page-message">{{ productsLoaded() ? 'Ce produit n\'est plus disponible.' : 'Chargement...' }}</p>
       </ng-template>
+    </ng-container>
 
-      <div class="order-contact" *ngIf="cart().length > 0">
-        <h3>Informations de contact</h3>
+    <ng-container *ngIf="page() === 'cart'">
+      <h1>Panier ({{ cartCount() }})</h1>
 
-        <div class="order-contact-field">
-          <label>Nom</label>
-          <input
-            type="text"
-            placeholder="Votre nom complet"
-            [value]="customerName()"
-            (input)="customerName.set($any($event.target).value)"
-          />
-        </div>
-
-        <div class="order-contact-field">
-          <label>Adresse</label>
-          <input
-            type="text"
-            placeholder="Votre adresse"
-            [value]="customerAddress()"
-            (input)="customerAddress.set($any($event.target).value)"
-          />
-        </div>
-
-        <div class="order-contact-field">
-          <label>Telephone</label>
-          <input
-            type="tel"
-            placeholder="Telephone valide"
-            [value]="customerPhone()"
-            (input)="customerPhone.set($any($event.target).value)"
-          />
-        </div>
-
-        <div class="order-contact-field">
-          <label>Email</label>
-          <input
-            type="email"
-            placeholder="Email valide"
-            [value]="customerEmail()"
-            (input)="customerEmail.set($any($event.target).value)"
-          />
-        </div>
-
-        <p class="order-contact-hint" *ngIf="cart().length > 0 && !isOrderContactValid()">
-          Veuillez saisir votre nom, votre adresse, puis un telephone valide ou un email valide
-        </p>
+      <div class="panel page-message" *ngIf="!cart().length">
+        <p>Votre panier est vide.</p>
+        <a class="button primary" href="#/">Voir les produits</a>
       </div>
 
-      <dl class="cart-recap" *ngIf="cart().length > 0">
-        <div><dt>Sous-total :</dt><dd>{{ cartSubtotal() }} TND</dd></div>
-        <div><dt>Frais de livraison :</dt><dd>{{ config().frais_livraison }} TND</dd></div>
-        <div class="cart-recap-total"><dt>Total :</dt><dd>{{ cartTotal() }} TND</dd></div>
-      </dl>
-    </div>
+      <div class="cart-layout" *ngIf="cart().length">
+        <div>
+          <div class="panel">
+            <div class="line" *ngFor="let item of cart()">
+              <img [src]="item.imageUrl || noImage" [alt]="item.name" (error)="useNoImage($event)" />
+              <div>
+                <strong>{{ item.name }}</strong>
+                <span>{{ item.price }} TND l'unité</span>
+              </div>
+              <div class="qty">
+                <button type="button" aria-label="Diminuer" [disabled]="item.quantity === 1" (click)="changeQuantity(item.id, -1)">−</button>
+                <span>{{ item.quantity }}</span>
+                <button type="button" aria-label="Augmenter" (click)="changeQuantity(item.id, 1)">+</button>
+                <button class="remove" type="button" (click)="removeFromCart(item.id)">Retirer</button>
+              </div>
+            </div>
+          </div>
 
-    <div class="order-actions" *ngIf="cart().length > 0">
-      <button class="button primary" type="button" [disabled]="!isOrderContactValid()" (click)="sendOrderEmail()">
-        Envoyer la commande
-      </button>
-      <a class="button whatsapp-order" *ngIf="isOrderContactValid()" [href]="whatsappOrderLink()" target="_blank" rel="noopener">
-        Commander par WhatsApp
-      </a>
-      <button class="button secondary" type="button" (click)="clearCart()">Vider panier</button>
-      <button class="button secondary" type="button" (click)="closeCartModal()">Fermer</button>
-    </div>
+          <div class="panel order-contact">
+            <h2>Informations de contact</h2>
+            <div class="fields">
+          <div class="order-contact-field">
+            <label for="customerName">Nom</label>
+            <input id="customerName" type="text" autocomplete="name" [value]="customerName()" (input)="customerName.set($any($event.target).value)" />
+          </div>
+          <div class="order-contact-field">
+            <label for="customerPhone">Telephone</label>
+            <input id="customerPhone" type="tel" autocomplete="tel" [value]="customerPhone()" (input)="customerPhone.set($any($event.target).value)" />
+          </div>
+          <div class="order-contact-field wide">
+            <label for="customerAddress">Adresse</label>
+            <input id="customerAddress" type="text" autocomplete="street-address" [value]="customerAddress()" (input)="customerAddress.set($any($event.target).value)" />
+          </div>
+          <div class="order-contact-field wide">
+            <label for="customerEmail">Email (ou telephone)</label>
+            <input id="customerEmail" type="email" autocomplete="email" [value]="customerEmail()" (input)="customerEmail.set($any($event.target).value)" />
+          </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="panel summary">
+          <h2>Recapitulatif</h2>
+          <dl class="cart-recap">
+            <div><dt>Sous-total :</dt><dd>{{ cartSubtotal() }} TND</dd></div>
+            <div><dt>Frais de livraison :</dt><dd>{{ config().frais_livraison }} TND</dd></div>
+            <div class="cart-recap-total"><dt>Total :</dt><dd>{{ cartTotal() }} TND</dd></div>
+          </dl>
+          <p class="note" *ngIf="!isOrderContactValid()">Pour commander, saisissez votre nom, votre adresse et un telephone ou un email valide.</p>
+          <p class="order-error" role="alert" *ngIf="orderError()">{{ orderError() }}</p>
+          <div class="order-actions">
+            <button class="button primary" type="button" [disabled]="!isOrderContactValid() || sending()" (click)="sendOrderEmail()">{{ sending() ? 'Envoi en cours...' : 'Envoyer la commande' }}</button>
+            <a class="button whatsapp-order" *ngIf="isOrderContactValid()" [href]="whatsappOrderLink()" target="_blank" rel="noopener">Commander par WhatsApp</a>
+            <button class="link" type="button" (click)="clearCart()">Vider le panier</button>
+          </div>
+        </aside>
+      </div>
+    </ng-container>
+
+    <section class="panel page-message" *ngIf="page() === 'confirmation'">
+      <h1>Commande envoyee</h1>
+      <p>Merci, votre commande a bien ete envoyee.</p>
+      <a class="button primary" href="#/">Retour au catalogue</a>
+    </section>
   </div>
-</div>
+</main>
