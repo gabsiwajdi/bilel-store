@@ -1882,6 +1882,6 @@ body.modal-open {
 .page .page-bar .page-wrap { display: flex; justify-content: space-between; width: 100%; max-width: none; margin: 0; padding: 0 1rem; box-sizing: border-box; }
 
 /* Titres de categorie aux couleurs du theme */
-.app-layout .section-heading { background: linear-gradient(100deg, #1e4fc4 0%, #2f6fe4 55%, #4d94ff 100%); border: 0; border-radius: .75rem; padding: .75rem 1.25rem; }
-.app-layout .section-heading h2 { margin: 0; background: none; color: #fff; -webkit-text-fill-color: #fff; }
+.app-layout .section-heading { background: linear-gradient(90deg, #030a1f 0%, #030a1f 20%, #0a1f5c 50%, #134fc4 80%, #0a2260 100%); border: 0; border-radius: .75rem; padding: .75rem 1.25rem; }
+.app-layout .section-heading h2 { margin: 0; background: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
 
