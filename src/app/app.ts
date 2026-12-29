@@ -15,6 +15,8 @@ interface Product {
   price: number;
   imageUrl: string;
   images?: string[];
+  enPromo: boolean; // colonne "EN PROMO" : oui / non
+  ordreHasard: number; // tirage fait au chargement
   promoImage?: string; // PNG sans fond pour le slider
 }
 
@@ -190,13 +192,14 @@ export class App implements OnInit, OnDestroy {
       .filter((product) => ((product.images && product.images.length) || product.imageUrl))
       .slice(0, 2);
   });
-  // Les 5 articles du slider : les smartphones d'abord
+  // Slider : les articles "EN PROMO = oui", sinon 5 articles au hasard
   protected readonly heroSlides = computed(() => {
     const source = this.filteredProducts().length ? this.filteredProducts() : this.products();
-    return source
-      .filter((product) => this.productImages(product).length > 0)
-      .sort((a, b) => Number(this.isAccessoryProduct(a)) - Number(this.isAccessoryProduct(b)))
-      .slice(0, 5);
+    const withImage = source.filter((product) => this.productImages(product).length > 0);
+    const promo = withImage.filter((product) => product.enPromo);
+    return promo.length
+      ? promo
+      : [...withImage].sort((a, b) => a.ordreHasard - b.ordreHasard).slice(0, 5);
   });
   protected readonly availableSubcategories = computed(() =>
     this.uniqueValuesFromProducts(this.productsForFacet('subcategory'), 'subcategory')
@@ -691,6 +694,8 @@ export class App implements OnInit, OnDestroy {
           etat: etat || 'Neuf',
           description,
           price,
+          enPromo: String(row['EN PROMO'] ?? row['en promo'] ?? '').trim().toLowerCase() === 'oui',
+          ordreHasard: Math.random(),
           imageUrl: images[0] || '',
           images,
           promoImage: this.normalizeImageUrl(String(row['image_slider'] ?? ''))
